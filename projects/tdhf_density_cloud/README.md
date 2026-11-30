@@ -85,3 +85,67 @@ values to compare separate views.
 
 The default renderer is `--render volume`. Use `--render points` to display
 one marker per mesh site with diameter proportional to density.
+
+## Oxygen-16 excitation pilot
+
+The pilot probes the nearly spherical ¹⁶O state with isoscalar monopole
+(IS0) and axial quadrupole (IS2) kicks. The comparison energies are the
+observed 6.05 MeV \(0_2^+\) and 6.92 MeV \(2_1^+\) levels, which cluster
+calculations associate with the ¹²C + α band. [Monopole benchmark](https://doi.org/10.1103/PhysRevC.85.034315)
+· [Cluster-band calculation](https://doi.org/10.1103/PhysRevC.89.024302)
+· [α-transfer measurements](https://www.sciencedirect.com/science/article/pii/S037594741830513X)
+
+The dominant monopole and quadrupole responses occurred near 20.5 and
+20.9 MeV, respectively. The signed maps show a radial breathing pattern
+for IS0 and polar density changes opposite in sign to those at the
+equator for IS2.
+
+- **IS0.** The positive kick alone produced a local maximum at 5.22 MeV.
+  Its strength dropped from 0.1074 to 0.00015 fm⁴/MeV after taking the
+  opposite-kick half difference. Almost all of that feature was even
+  under kick reversal. The odd strength near the 6.05 MeV benchmark
+  was about 0.005% of the dominant peak in magnitude.
+- **IS2.** A small maximum near 6.57 MeV was 0.18% of the dominant
+  peak. At the 6.92 MeV benchmark the strength fell from 0.206 to
+  0.109 fm⁴/MeV when the window was changed from cosine squared to
+  cosine to the fourth power. This channel used a single kick amplitude.
+
+The pilot provides no firm identification of either low-lying cluster
+state. The finite time window and single grid limit mode assignments,
+and weak-boost TDHF samples small-amplitude motion around one Slater
+determinant. The maximum particle-number error was 6.5 × 10⁻⁸ or less,
+and the maximum drift in the printed energy was below 7 × 10⁻⁶ MeV.
+[Pilot figure](results/oxygen16-excitation.png) · [Numerical results](results/oxygen16-excitation.json)
+
+The SLy5 HF reference was reconverged on a 32³ mesh at 0.75 fm spacing,
+keeping the 24 fm box. Each trajectory used 4,000 steps at 0.2 fm/c and
+saved the total density every 2 fm/c. The Taylor expansion used order 8.
+The positive kicks were 0.002 fm⁻² in Sky3D's operator convention. IS0
+was repeated at −0.002 fm⁻². Its odd response is half the difference of
+the two kicked trajectories. IS2 uses the difference between the kicked
+and unboosted trajectories. The zero-amplitude control uses the same
+instantaneous-field path. Its normalized auxiliary external-field
+diagnostic divides by the kick amplitude and is excluded from analysis.
+
+The transform uses the imaginary part of the Fourier response with a
+causal cosine-squared window. The 800 fm/c interval gives nominal
+Rayleigh resolution of 1.55 MeV. The signed density fields use the same
+normalization as the strength. Integrating a field against the kick
+operator recovers the strength at the selected energy. Units are
+fm⁻¹/MeV for the signed density response and fm⁴/MeV for the diagonal
+strength. The density response shows where matter moves during a mode.
+Its interpretation depends on the spectrum and on the single-determinant
+TDHF approximation.
+
+The commands below reproduce the GPU pilot on the RTX 5070 under WSL or
+Linux. For a CPU run, pass the CPU executable for both arguments. The
+runner creates a fresh directory. A third positional argument chooses
+another run directory, which can be passed to `excitation.py --runs`.
+
+```bash
+python3 CUDA/build.py --build-dir projects/tdhf_density_cloud/runs/excitation-build --arch sm_120
+bash projects/tdhf_density_cloud/run_excitation.sh \
+  projects/tdhf_density_cloud/runs/excitation-build/cpu/sky3d.cpu \
+  projects/tdhf_density_cloud/runs/excitation-build/gpu/sky3d.gpu
+python projects/tdhf_density_cloud/excitation.py
+```

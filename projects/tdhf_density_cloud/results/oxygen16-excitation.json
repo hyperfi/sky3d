@@ -1,0 +1,103 @@
+{
+  "source_revision": "4fbf04544aca63f5c3c2fcb0fa88054ac8960d22",
+  "hf_checkpoint_sha256": "25def5e12e84f3f1e6dd140092314e38b290117a882db1ced123a91c709fb396",
+  "functional": "SLy5",
+  "grid": [
+    32,
+    32,
+    32
+  ],
+  "spacing_fm": [
+    0.75,
+    0.75,
+    0.75
+  ],
+  "timestep_fm_c": 0.2,
+  "propagation_time_fm_c": 800,
+  "density_cadence_fm_c": 2.0,
+  "window": "causal cosine squared",
+  "rayleigh_resolution_mev": 1.5498024799492427,
+  "executable_sha256": {
+    "static_cpu": "6d0849613841bcef980b9e9b553c639fd1b10ff3a0ae4027bcbc22af552a319e",
+    "tdhf": "354937c0891b214575ac11c5e9fc3a7d5683e0453dfa4a6e05e5c9952f503fd1"
+  },
+  "control": {
+    "initial_energy_mev": -113.8264506,
+    "max_abs_energy_drift_mev": 0.0,
+    "max_abs_particle_number_error": 1.049826892085548e-12
+  },
+  "channels": {
+    "is0": {
+      "initial_energy_mev": -113.8233253,
+      "max_abs_energy_drift_mev": 6.599999991863115e-06,
+      "max_abs_particle_number_error": 6.410560793312925e-08,
+      "response_estimator": "half difference of opposite kicks",
+      "opposite_kick": {
+        "initial_energy_mev": -113.8233253,
+        "max_abs_energy_drift_mev": 6.40000000373675e-06,
+        "max_abs_particle_number_error": 6.314248679473167e-08
+      },
+      "opposite_kick_comparison": {
+        "positive_kick_4_to_10_mev_peak_mev": 5.217539521026128,
+        "positive_kick_strength_at_peak_fm4_per_mev": 0.10740100543686282,
+        "odd_strength_at_same_energy_fm4_per_mev": 0.000152443251290324,
+        "even_strength_at_same_energy_fm4_per_mev": 0.10724856218557563,
+        "even_to_odd_moment_rms_ratio": 0.22340676280840804
+      },
+      "kick_amplitude_fm-2": 0.002,
+      "benchmark_energy_mev": 6.05,
+      "dominant_energy_mev_in_12_to_40_mev": 20.483673675139613,
+      "dominant_strength_fm4_per_mev": 4.884187154376119,
+      "strength_at_target_fm4_per_mev": -0.0002495216187288901,
+      "low_energy_local_maxima": [
+        {
+          "energy_mev": 4.058086294131433,
+          "strength_relative_to_dominant": 0.00014507424166743747
+        },
+        {
+          "energy_mev": 7.149961565850621,
+          "strength_relative_to_dominant": 8.564611330019121e-05
+        },
+        {
+          "energy_mev": 8.695899201710214,
+          "strength_relative_to_dominant": 0.00018406779803905115
+        }
+      ],
+      "control_moment_excursion_fm2": 1.0687983831303427e-10,
+      "response_moment_excursion_fm2": 0.12561611741103462,
+      "cosine_fourth_power_check": {
+        "strength_at_target_fm4_per_mev": -5.021542149880043e-05,
+        "strongest_12_to_40_mev_fm4_per_mev": 4.316252923480871
+      },
+      "target_field_peak_abs_fm-1_mev-1": 1.8649192118423915e-07,
+      "dominant_field_peak_abs_fm-1_mev-1": 0.015245463955381424,
+      "dominant_strength_from_field_fm4_per_mev": 4.884187154374741
+    },
+    "is2": {
+      "initial_energy_mev": -113.7873835,
+      "max_abs_energy_drift_mev": 3.999999989900971e-06,
+      "max_abs_particle_number_error": 3.3380409547589807e-08,
+      "response_estimator": "positive kick minus control",
+      "kick_amplitude_fm-2": 0.002,
+      "benchmark_energy_mev": 6.92,
+      "dominant_energy_mev_in_12_to_40_mev": 20.870158084104514,
+      "dominant_strength_fm4_per_mev": 128.3676847473145,
+      "strength_at_target_fm4_per_mev": 0.2057509679856715,
+      "low_energy_local_maxima": [
+        {
+          "energy_mev": 6.570234952403273,
+          "strength_relative_to_dominant": 0.0017860975154818778
+        }
+      ],
+      "control_moment_excursion_fm2": 8.121016474781254e-11,
+      "response_moment_excursion_fm2": 1.8196913435998072,
+      "cosine_fourth_power_check": {
+        "strength_at_target_fm4_per_mev": 0.10901070763933962,
+        "strongest_12_to_40_mev_fm4_per_mev": 117.96671634651528
+      },
+      "target_field_peak_abs_fm-1_mev-1": 0.0005477144926866179,
+      "dominant_field_peak_abs_fm-1_mev-1": 0.12835327197439927,
+      "dominant_strength_from_field_fm4_per_mev": 128.36768474731403
+    }
+  }
+}
