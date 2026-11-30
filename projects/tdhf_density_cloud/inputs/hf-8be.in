@@ -1,0 +1,6 @@
+&files wffile='state.tdhf' /
+&force name='Sly5', pairing='NONE' /
+&main tcoul=T, mprint=25, mplot=0, mrest=0, imode=1, tfft=T, nof=0 /
+&grid nx=40, ny=40, nz=40, dx=0.6, dy=0.6, dz=0.6, periodic=F /
+&static nprot=4, nneut=4, radinx=1.8, radiny=1.8, radinz=4,
+ x0dmp=0.4, e0dmp=100.0, tdiag=T, tlarge=F, maxiter=3000, serr=1D-7 /

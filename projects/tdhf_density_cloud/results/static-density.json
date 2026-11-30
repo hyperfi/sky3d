@@ -1,0 +1,1823 @@
+{
+  "model": "Static Sky3D HF, SLy5, Coulomb on, no pairing",
+  "minimum_component_integral": 0.1,
+  "connectivity": "6 neighbors sharing voxel faces",
+  "cases": {
+    "8be": {
+      "center_xyz_fm": [
+        6.395424956746829e-16,
+        2.5252346967643692e-15,
+        3.45711197864106e-16
+      ],
+      "major_axis_xyz": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "principal_rms_fm": [
+        1.1960751688027205,
+        1.1960751688031213,
+        2.1156608975228304
+      ],
+      "grid": [
+        40,
+        40,
+        40
+      ],
+      "spacing_fm": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "converged_iteration": 1154,
+      "particle_number": 8.000000000000021,
+      "max_density_fm-3": 0.13159458078853098,
+      "axis_center_density_fm-3": 0.12374401494754249,
+      "axis_side_peak_densities_fm-3": [
+        0.1315945807885309,
+        0.13159458078853087
+      ],
+      "axis_side_peak_positions_fm": [
+        -1.5,
+        1.5
+      ],
+      "superlevel_sweep": [
+        {
+          "cutoff_fm-3": 0.02,
+          "component_integrals": [
+            6.556345752486777
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.022,
+          "component_integrals": [
+            6.167488081487325
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.024,
+          "component_integrals": [
+            5.967721959300907
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.026,
+          "component_integrals": [
+            5.967721959300907
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.028,
+          "component_integrals": [
+            5.549528369969636
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.03,
+          "component_integrals": [
+            5.398579360309653
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.032,
+          "component_integrals": [
+            5.398579360309653
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.034,
+          "component_integrals": [
+            5.398579360309653
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.036,
+          "component_integrals": [
+            5.219418456877605
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.038,
+          "component_integrals": [
+            5.219418456877605
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.04,
+          "component_integrals": [
+            5.219418456877605
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.042,
+          "component_integrals": [
+            5.219418456877605
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.044,
+          "component_integrals": [
+            5.070056457210355
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.046,
+          "component_integrals": [
+            4.760899949750445
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.048,
+          "component_integrals": [
+            4.437688766671194
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.05,
+          "component_integrals": [
+            4.437688766671194
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.052,
+          "component_integrals": [
+            4.2640804186535455
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.054,
+          "component_integrals": [
+            4.2640804186535455
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.056,
+          "component_integrals": [
+            4.2640804186535455
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.058,
+          "component_integrals": [
+            3.86705403029869
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.06,
+          "component_integrals": [
+            3.6613555005896212
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.062,
+          "component_integrals": [
+            3.6613555005896212
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.064,
+          "component_integrals": [
+            3.44622191890587
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.066,
+          "component_integrals": [
+            3.2211236783292074
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.068,
+          "component_integrals": [
+            3.2211236783292074
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.07,
+          "component_integrals": [
+            3.2211236783292074
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.072,
+          "component_integrals": [
+            3.2211236783292074
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.074,
+          "component_integrals": [
+            2.9672648734797273
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.076,
+          "component_integrals": [
+            2.837123575037391
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.078,
+          "component_integrals": [
+            2.705621008345193
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.08,
+          "component_integrals": [
+            2.705621008345193
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.082,
+          "component_integrals": [
+            2.56623211740419
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.084,
+          "component_integrals": [
+            2.4219992473491776
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.086,
+          "component_integrals": [
+            2.4219992473491776
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.088,
+          "component_integrals": [
+            2.4219992473491776
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.09,
+          "component_integrals": [
+            2.4219992473491776
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.092,
+          "component_integrals": [
+            2.4219992473491776
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.094,
+          "component_integrals": [
+            2.2620014927420016
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.096,
+          "component_integrals": [
+            2.2620014927420016
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.098,
+          "component_integrals": [
+            1.5933557926634792
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.1,
+          "component_integrals": [
+            1.5933557926634792
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.102,
+          "component_integrals": [
+            1.5933557926634792
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.104,
+          "component_integrals": [
+            1.2372096598554192
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.106,
+          "component_integrals": [
+            0.8724170321971559
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.108,
+          "component_integrals": [
+            0.8724170321971559
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.11,
+          "component_integrals": [
+            0.8724170321971559
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.112,
+          "component_integrals": [
+            0.8724170321971559
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.114,
+          "component_integrals": [
+            0.8724170321971559
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.116,
+          "component_integrals": [
+            0.8724170321971559
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.118,
+          "component_integrals": [
+            0.8724170321971559
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.12,
+          "component_integrals": [
+            0.6652528297121875
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.122,
+          "component_integrals": [
+            0.6652528297121875
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.124,
+          "component_integrals": [
+            0.22571158594141713,
+            0.22571158594141705
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.126,
+          "component_integrals": [
+            0.22571158594141713,
+            0.22571158594141705
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.128,
+          "component_integrals": [
+            0.22571158594141713,
+            0.22571158594141705
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.13,
+          "component_integrals": [
+            0.11369771780129075,
+            0.11369771780129072
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.132,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.134,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.136,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.138,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.14,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.142,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.144,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.146,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.148,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.15,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.152,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.154,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.156,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.158,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.16,
+          "component_integrals": []
+        }
+      ],
+      "checkpoint_sha256": "9706af535b78a5c4ae821a26b8bd49d389a3dca23cb5b9fb6db2bb34ae58356f",
+      "final_h2_fluctuation_mev": 9.96536045e-08
+    },
+    "16o": {
+      "center_xyz_fm": [
+        8.563707610228829e-16,
+        3.722569955125172e-16,
+        7.35755658949003e-17
+      ],
+      "major_axis_xyz": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "principal_rms_fm": [
+        1.5704371628338136,
+        1.570437162843867,
+        1.5704371628568308
+      ],
+      "grid": [
+        40,
+        40,
+        40
+      ],
+      "spacing_fm": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "converged_iteration": 347,
+      "particle_number": 16.000000000000014,
+      "max_density_fm-3": 0.15055145472878553,
+      "axis_center_density_fm-3": 0.14819773805530873,
+      "axis_side_peak_densities_fm-3": [
+        0.15055145472878545,
+        0.1505514547287855
+      ],
+      "axis_side_peak_positions_fm": [
+        -0.8999999999999995,
+        0.9000000000000004
+      ],
+      "superlevel_sweep": [
+        {
+          "cutoff_fm-3": 0.02,
+          "component_integrals": [
+            13.969569124831747
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.022,
+          "component_integrals": [
+            13.969569124831747
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.024,
+          "component_integrals": [
+            13.620876813759718
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.026,
+          "component_integrals": [
+            13.620876813759718
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.028,
+          "component_integrals": [
+            12.925218618922685
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.03,
+          "component_integrals": [
+            12.925218618922685
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.032,
+          "component_integrals": [
+            12.593518164584527
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.034,
+          "component_integrals": [
+            12.593518164584527
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.036,
+          "component_integrals": [
+            12.593518164584527
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.038,
+          "component_integrals": [
+            12.200144014021049
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.04,
+          "component_integrals": [
+            12.200144014021049
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.042,
+          "component_integrals": [
+            12.200144014021049
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.044,
+          "component_integrals": [
+            12.200144014021049
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.046,
+          "component_integrals": [
+            11.504598837923265
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.048,
+          "component_integrals": [
+            11.504598837923265
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.05,
+          "component_integrals": [
+            11.504598837923265
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.052,
+          "component_integrals": [
+            11.504598837923265
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.054,
+          "component_integrals": [
+            10.69034028856122
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.056,
+          "component_integrals": [
+            10.69034028856122
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.058,
+          "component_integrals": [
+            10.69034028856122
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.06,
+          "component_integrals": [
+            10.69034028856122
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.062,
+          "component_integrals": [
+            10.059687953577304
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.064,
+          "component_integrals": [
+            10.059687953577304
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.066,
+          "component_integrals": [
+            10.059687953577304
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.068,
+          "component_integrals": [
+            10.059687953577304
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.07,
+          "component_integrals": [
+            10.059687953577304
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.072,
+          "component_integrals": [
+            8.969784473421504
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.074,
+          "component_integrals": [
+            8.969784473421504
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.076,
+          "component_integrals": [
+            8.969784473421504
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.078,
+          "component_integrals": [
+            8.969784473421504
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.08,
+          "component_integrals": [
+            8.969784473421504
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.082,
+          "component_integrals": [
+            8.001780568032292
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.084,
+          "component_integrals": [
+            8.001780568032292
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.086,
+          "component_integrals": [
+            8.001780568032292
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.088,
+          "component_integrals": [
+            8.001780568032292
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.09,
+          "component_integrals": [
+            8.001780568032292
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.092,
+          "component_integrals": [
+            7.532535363984859
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.094,
+          "component_integrals": [
+            7.532535363984859
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.096,
+          "component_integrals": [
+            7.532535363984859
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.098,
+          "component_integrals": [
+            7.532535363984859
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.1,
+          "component_integrals": [
+            7.532535363984859
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.102,
+          "component_integrals": [
+            5.956279471530306
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.104,
+          "component_integrals": [
+            5.956279471530306
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.106,
+          "component_integrals": [
+            5.956279471530306
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.108,
+          "component_integrals": [
+            5.956279471530306
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.11,
+          "component_integrals": [
+            5.956279471530306
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.112,
+          "component_integrals": [
+            5.956279471530306
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.114,
+          "component_integrals": [
+            4.792325216540414
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.116,
+          "component_integrals": [
+            4.792325216540414
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.118,
+          "component_integrals": [
+            4.792325216540414
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.12,
+          "component_integrals": [
+            4.792325216540414
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.122,
+          "component_integrals": [
+            4.792325216540414
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.124,
+          "component_integrals": [
+            4.1552458388504325
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.126,
+          "component_integrals": [
+            4.1552458388504325
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.128,
+          "component_integrals": [
+            4.1552458388504325
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.13,
+          "component_integrals": [
+            4.1552458388504325
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.132,
+          "component_integrals": [
+            4.1552458388504325
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.134,
+          "component_integrals": [
+            2.778587772033922
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.136,
+          "component_integrals": [
+            2.778587772033922
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.138,
+          "component_integrals": [
+            2.778587772033922
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.14,
+          "component_integrals": [
+            2.778587772033922
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.142,
+          "component_integrals": [
+            1.8018779531974065
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.144,
+          "component_integrals": [
+            1.8018779531974065
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.146,
+          "component_integrals": [
+            1.8018779531974065
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.148,
+          "component_integrals": [
+            1.0365444326728912
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.15,
+          "component_integrals": [
+            0.13007645688567068,
+            0.13007645688567063,
+            0.130076456885545,
+            0.130076456885545,
+            0.13007645688544317,
+            0.13007645688544314
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.152,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.154,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.156,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.158,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.16,
+          "component_integrals": []
+        }
+      ],
+      "checkpoint_sha256": "837e7acbef074326d1317692327b4fbbcd4e6a5e97dad62a5ce0675e3ef51f08",
+      "final_h2_fluctuation_mev": 9.9785446e-08
+    },
+    "20ne": {
+      "center_xyz_fm": [
+        1.8992284636892758e-16,
+        1.1073214200088147e-16,
+        -7.727782753889808e-17
+      ],
+      "major_axis_xyz": [
+        1.0,
+        4.569186048407627e-16,
+        2.037122805209653e-15
+      ],
+      "principal_rms_fm": [
+        1.4815834960096612,
+        1.4815834981931397,
+        2.1046359962778123
+      ],
+      "grid": [
+        40,
+        40,
+        40
+      ],
+      "spacing_fm": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "converged_iteration": 1166,
+      "particle_number": 20.000000000000014,
+      "max_density_fm-3": 0.15806186562270796,
+      "axis_center_density_fm-3": 0.15806186562270794,
+      "axis_side_peak_densities_fm-3": [
+        0.15806186562270794,
+        0.15806186562270794
+      ],
+      "axis_side_peak_positions_fm": [
+        -0.2999999999999998,
+        0.0
+      ],
+      "superlevel_sweep": [
+        {
+          "cutoff_fm-3": 0.02,
+          "component_integrals": [
+            17.502013494706894
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.022,
+          "component_integrals": [
+            17.390652009861583
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.024,
+          "component_integrals": [
+            17.10586844862712
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.026,
+          "component_integrals": [
+            17.016710001958508
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.028,
+          "component_integrals": [
+            16.74226794467055
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.03,
+          "component_integrals": [
+            16.440333569001584
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.032,
+          "component_integrals": [
+            16.38646256172405
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.034,
+          "component_integrals": [
+            16.10375157289371
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.036,
+          "component_integrals": [
+            15.983952616919451
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.038,
+          "component_integrals": [
+            15.659996424071682
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.04,
+          "component_integrals": [
+            15.52564767795241
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.042,
+          "component_integrals": [
+            15.173239339531245
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.044,
+          "component_integrals": [
+            15.173239339531245
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.046,
+          "component_integrals": [
+            15.018520716885348
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.048,
+          "component_integrals": [
+            14.936399004050068
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.05,
+          "component_integrals": [
+            14.425806131518248
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.052,
+          "component_integrals": [
+            14.248193332621842
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.054,
+          "component_integrals": [
+            14.064727059701129
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.056,
+          "component_integrals": [
+            14.064727059701129
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.058,
+          "component_integrals": [
+            13.476012760947595
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.06,
+          "component_integrals": [
+            13.271278293253081
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.062,
+          "component_integrals": [
+            13.271278293253081
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.064,
+          "component_integrals": [
+            13.052572094699617
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.066,
+          "component_integrals": [
+            12.824609578650362
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.068,
+          "component_integrals": [
+            12.246752721373854
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.07,
+          "component_integrals": [
+            12.246752721373854
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.072,
+          "component_integrals": [
+            12.246752721373854
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.074,
+          "component_integrals": [
+            11.61676591034106
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.076,
+          "component_integrals": [
+            11.61676591034106
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.078,
+          "component_integrals": [
+            11.219948108241436
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.08,
+          "component_integrals": [
+            11.219948108241436
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.082,
+          "component_integrals": [
+            11.219948108241436
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.084,
+          "component_integrals": [
+            10.929644921611157
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.086,
+          "component_integrals": [
+            10.78449209969742
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.088,
+          "component_integrals": [
+            10.483624454740813
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.09,
+          "component_integrals": [
+            10.1775360624455
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.092,
+          "component_integrals": [
+            9.860962741902554
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.094,
+          "component_integrals": [
+            9.538187692282277
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.096,
+          "component_integrals": [
+            9.538187692282277
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.098,
+          "component_integrals": [
+            9.538187692282277
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.1,
+          "component_integrals": [
+            9.197174894373008
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.102,
+          "component_integrals": [
+            8.677968881397886
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.104,
+          "component_integrals": [
+            8.500078795700144
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.106,
+          "component_integrals": [
+            8.134654425921678
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.108,
+          "component_integrals": [
+            8.134654425921678
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.11,
+          "component_integrals": [
+            7.759951856519513
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.112,
+          "component_integrals": [
+            6.994079058886257
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.114,
+          "component_integrals": [
+            6.994079058886257
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.116,
+          "component_integrals": [
+            6.994079058886257
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.118,
+          "component_integrals": [
+            6.994079058886257
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.12,
+          "component_integrals": [
+            6.994079058886257
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.122,
+          "component_integrals": [
+            5.950535691398746
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.124,
+          "component_integrals": [
+            5.523187657040441
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.126,
+          "component_integrals": [
+            5.523187657040441
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.128,
+          "component_integrals": [
+            5.523187657040441
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.13,
+          "component_integrals": [
+            5.523187657040441
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.132,
+          "component_integrals": [
+            5.523187657040441
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.134,
+          "component_integrals": [
+            4.831141415087597
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.136,
+          "component_integrals": [
+            4.365623729962546
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.138,
+          "component_integrals": [
+            3.8941803255599554
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.14,
+          "component_integrals": [
+            3.6529242962460184
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.142,
+          "component_integrals": [
+            3.6529242962460184
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.144,
+          "component_integrals": [
+            3.1562221720098607
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.146,
+          "component_integrals": [
+            2.4054891913770904
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.148,
+          "component_integrals": [
+            2.4054891913770904
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.15,
+          "component_integrals": [
+            2.4054891913770904
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.152,
+          "component_integrals": [
+            1.880251707935927
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.154,
+          "component_integrals": [
+            1.3543184879940386
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.156,
+          "component_integrals": [
+            0.8170714921119978
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.158,
+          "component_integrals": [
+            0.27313090379603927
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.16,
+          "component_integrals": []
+        }
+      ],
+      "checkpoint_sha256": "c5eb98be0eb1f33abbb6b8489204d67a81875abf32116d3a8f58c17a4982c419",
+      "final_h2_fluctuation_mev": 9.97045682e-08
+    },
+    "8be-fine": {
+      "center_xyz_fm": [
+        4.457475690420959e-16,
+        -1.4944221635771718e-15,
+        -1.953540370286134e-15
+      ],
+      "major_axis_xyz": [
+        1.0,
+        -5.1946954109408324e-17,
+        -1.6296668518128994e-16
+      ],
+      "principal_rms_fm": [
+        1.1960731581391986,
+        1.1960731581544504,
+        2.115654602978257
+      ],
+      "grid": [
+        48,
+        48,
+        48
+      ],
+      "spacing_fm": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "converged_iteration": 975,
+      "particle_number": 7.999999999999994,
+      "max_density_fm-3": 0.13419944953593882,
+      "axis_center_density_fm-3": 0.12563590390665774,
+      "axis_side_peak_densities_fm-3": [
+        0.13419944953593874,
+        0.1341994495359387
+      ],
+      "axis_side_peak_positions_fm": [
+        -1.25,
+        1.25
+      ],
+      "superlevel_sweep": [
+        {
+          "cutoff_fm-3": 0.02,
+          "component_integrals": [
+            6.296882250983689
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.022,
+          "component_integrals": [
+            6.152699203724385
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.024,
+          "component_integrals": [
+            5.993754007908372
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.026,
+          "component_integrals": [
+            5.895332982877384
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.028,
+          "component_integrals": [
+            5.73163627300926
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.03,
+          "component_integrals": [
+            5.674452750860955
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.032,
+          "component_integrals": [
+            5.613688602806571
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.034,
+          "component_integrals": [
+            5.5158922708840255
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.036,
+          "component_integrals": [
+            5.342176488984438
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.038,
+          "component_integrals": [
+            5.19540017531502
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.04,
+          "component_integrals": [
+            5.19540017531502
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.042,
+          "component_integrals": [
+            4.909089673279855
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.044,
+          "component_integrals": [
+            4.737396380590158
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.046,
+          "component_integrals": [
+            4.602115116386045
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.048,
+          "component_integrals": [
+            4.508668305360199
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.05,
+          "component_integrals": [
+            4.21815066917552
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.052,
+          "component_integrals": [
+            4.114670128956347
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.054,
+          "component_integrals": [
+            4.114670128956347
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.056,
+          "component_integrals": [
+            4.0033671888189035
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.058,
+          "component_integrals": [
+            4.0033671888189035
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.06,
+          "component_integrals": [
+            4.0033671888189035
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.062,
+          "component_integrals": [
+            3.820115332967662
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.064,
+          "component_integrals": [
+            3.6959183553162793
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.066,
+          "component_integrals": [
+            3.498001038683702
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.068,
+          "component_integrals": [
+            3.498001038683702
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.07,
+          "component_integrals": [
+            3.2203572083066936
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.072,
+          "component_integrals": [
+            3.2203572083066936
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.074,
+          "component_integrals": [
+            3.0758425562536864
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.076,
+          "component_integrals": [
+            2.9260371298078507
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.078,
+          "component_integrals": [
+            2.7703121931658874
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.08,
+          "component_integrals": [
+            2.612209902416283
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.082,
+          "component_integrals": [
+            2.4487309807361357
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.084,
+          "component_integrals": [
+            2.282600949774528
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.086,
+          "component_integrals": [
+            2.197406826131891
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.088,
+          "component_integrals": [
+            2.197406826131891
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.09,
+          "component_integrals": [
+            2.10771002551295
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.092,
+          "component_integrals": [
+            2.0163532506418873
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.094,
+          "component_integrals": [
+            2.0163532506418873
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.096,
+          "component_integrals": [
+            1.9222743201492711
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.098,
+          "component_integrals": [
+            1.8260307140789866
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.1,
+          "component_integrals": [
+            1.5281812748312005
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.102,
+          "component_integrals": [
+            1.5281812748312005
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.104,
+          "component_integrals": [
+            1.5281812748312005
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.106,
+          "component_integrals": [
+            1.5281812748312005
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.108,
+          "component_integrals": [
+            1.3150124465700486
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.11,
+          "component_integrals": [
+            1.3150124465700486
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.112,
+          "component_integrals": [
+            1.092739675326617
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.114,
+          "component_integrals": [
+            0.8675761044859878
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.116,
+          "component_integrals": [
+            0.6372038366247603
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.118,
+          "component_integrals": [
+            0.5209239992151025
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.12,
+          "component_integrals": [
+            0.5209239992151025
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.122,
+          "component_integrals": [
+            0.5209239992151025
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.124,
+          "component_integrals": [
+            0.5209239992151025
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.126,
+          "component_integrals": [
+            0.1976440476542224,
+            0.19764404765422236
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.128,
+          "component_integrals": [
+            0.1976440476542224,
+            0.19764404765422236
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.13,
+          "component_integrals": [
+            0.1976440476542224,
+            0.19764404765422236
+          ]
+        },
+        {
+          "cutoff_fm-3": 0.132,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.134,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.136,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.138,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.14,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.142,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.144,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.146,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.148,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.15,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.152,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.154,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.156,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.158,
+          "component_integrals": []
+        },
+        {
+          "cutoff_fm-3": 0.16,
+          "component_integrals": []
+        }
+      ],
+      "checkpoint_sha256": "2bbc6a734b67b6bd122d8f216ba17560baf8c3fea5727154d1d21e4d383307c7",
+      "final_h2_fluctuation_mev": 9.95230373e-08
+    }
+  }
+}

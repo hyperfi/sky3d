@@ -1,0 +1,82 @@
+# Sky3D density cloud experiment
+
+Each dot represents one mesh site. Its screen diameter is proportional to the
+total neutron plus proton density, and the color gives the same density in
+fm⁻³. The 3D plots use equal spatial scales and orthographic projection.
+Rotate the HTML view, hover over a grid site to read its density, and move the
+cutoff slider to inspect the interior. HTML exports include the plotting
+library and work offline.
+
+![Static density clouds, axial density profiles and ⁸Be threshold sweep](results/static-density.png)
+
+## Static Hartree–Fock results
+
+Sky3D converged ⁸Be, ¹⁶O and ²⁰Ne with SLy5, Coulomb enabled, and pairing
+disabled on a 40³ mesh with 0.6 fm spacing. The ⁸Be repeat used a 48³ mesh
+with 0.5 fm spacing and the same 24 fm box. The densities were reconstructed
+directly from the occupied spinors in the converged HF checkpoints. The
+integrated densities recovered the expected particle numbers to better than
+10⁻¹² in all four runs.
+
+- **⁸Be** has two shallow axial maxima on both grids. At 0.6 fm spacing, the
+  sampled peaks are 3.0 fm apart and the center is 6.0% below the peak. At
+  0.5 fm spacing, the sampled peaks are 2.5 fm apart and the center is 6.4%
+  below the peak. Both meshes show two connected regions at the tested
+  cutoffs of 0.126, 0.128 and 0.130 fm⁻³. At 0.128 fm⁻³ the integral over
+  each region is about 0.23 on the coarser mesh and 0.20 on the finer mesh.
+  The bulk remains connected at lower cutoffs.
+- **¹⁶O** is nearly spherical and has a connected bulk. At the near-peak
+  cutoff of 0.150 fm⁻³, the compact density breaks into six small regions
+  with equal integrals of about 0.13 on this Cartesian mesh. The component
+  count is sensitive to which tail of the density distribution is selected.
+- **²⁰Ne** is prolate with a connected core and a central axial density
+  maximum in this SLy5 calculation. The cutoff sweep finds one connected
+  region until the retained mass falls below the counting threshold.
+
+The profiles pass through the density centroid along the eigenvector of the
+largest second moment. The nearly spherical ¹⁶O case uses the mesh z axis.
+The 3D overview aligns the longest principal axis vertically. The HTML views
+retain the original Cartesian coordinates. The cutoff sweep identifies
+face-connected regions on the native mesh at 0.002 fm⁻³ intervals and counts
+regions whose integrated density is at least 0.1. [Numerical results](results/static-density.json)
+
+⁸Be provides a known two-α benchmark, and ²⁰Ne is a documented candidate for
+α clustering. The observed ⁸Be neck measures a modulation of the one-body
+density. Identifying α correlations calls for additional evidence, such as
+spin- and isospin-resolved nucleon localization or overlap with a
+cluster-state wavefunction. [Skyrme HF cluster overlaps](https://doi.org/10.1103/PhysRevC.74.044311)
+· [Nucleon localization in light nuclei](https://doi.org/10.1103/PhysRevC.83.034312)
+· [EDF study of ²⁰Ne](https://doi.org/10.1038/nature11246)
+
+## Reproduce the static study
+
+From the repository root, build and run with Bash on Linux or WSL using the
+standard Sky3D OpenMP build dependencies. Analysis uses Python 3.11 or newer.
+
+```bash
+bash projects/tdhf_density_cloud/run_experiment.sh
+python -m pip install -r projects/tdhf_density_cloud/requirements.txt
+python projects/tdhf_density_cloud/static_study.py
+```
+
+The runner creates a fresh `runs/static-study` directory. Pass a new directory
+as its first argument for another run, and pass the same directory to
+`static_study.py --runs`. The generator writes HTML and Sky3D-format density
+snapshots to the experiment's `output/` directory, with the comparison
+figure and measurements in `results/`.
+
+## Plot an existing density snapshot
+
+```bash
+python projects/tdhf_density_cloud/cloud.py "path/to/frames/*.tdd" \
+  --output density.html --title "Sky3D density"
+```
+
+The reader expects little-endian Sky3D `.tdd` files with four-byte Fortran
+record markers and a `Rho` field. In Sky3D, set `mplot` to the output interval
+and include `r` in `writeselect`. When given multiple snapshots, the viewer
+orders them by Sky3D time and iteration and adds a playback slider. The axes,
+color scale, and density-to-diameter mapping stay fixed across the series.
+For a single snapshot, add repeatable `--extra-cutoff` options to create a
+density-cutoff slider. Use `--half-width` and `--density-scale` with common
+values to compare separate views.
