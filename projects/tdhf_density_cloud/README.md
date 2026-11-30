@@ -1,11 +1,12 @@
 # Sky3D density cloud experiment
 
-Each dot represents one mesh site. Its screen diameter is proportional to the
-total neutron plus proton density, and the color gives the same density in
-fm⁻³. The 3D plots use equal spatial scales and orthographic projection.
-Rotate the HTML view, hover over a grid site to read its density, and move the
-cutoff slider to inspect the interior. HTML exports include the plotting
-library and work offline.
+The volume views render the total neutron plus proton density in fm⁻³.
+The static figure composites density along orthographic rays. The HTML
+viewer rotates translucent isodensity layers and lets you raise the lower
+density cutoff to inspect the interior. The meridional slices and axial
+profiles give local density values, while the rendered volume also depends
+on opacity and depth. The 3D views use equal spatial scales. HTML exports
+include the plotting library and work offline.
 
 ![Static density clouds, axial density profiles and ⁸Be threshold sweep](results/static-density.png)
 
@@ -36,7 +37,8 @@ integrated densities recovered the expected particle numbers to better than
 The profiles pass through the density centroid along the eigenvector of the
 largest second moment. The nearly spherical ¹⁶O case uses the mesh z axis.
 The 3D overview aligns the longest principal axis vertically. The HTML views
-retain the original Cartesian coordinates. The cutoff sweep identifies
+retain the original Cartesian coordinates. The central slice contours are
+spaced by 0.02 fm⁻³. The cutoff sweep identifies
 face-connected regions on the native mesh at 0.002 fm⁻³ intervals and counts
 regions whose integrated density is at least 0.1. [Numerical results](results/static-density.json)
 
@@ -80,3 +82,6 @@ color scale, and density-to-diameter mapping stay fixed across the series.
 For a single snapshot, add repeatable `--extra-cutoff` options to create a
 density-cutoff slider. Use `--half-width` and `--density-scale` with common
 values to compare separate views.
+
+The default renderer is `--render volume`. Use `--render points` to display
+one marker per mesh site with diameter proportional to density.

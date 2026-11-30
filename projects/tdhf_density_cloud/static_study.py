@@ -1,6 +1,7 @@
 """Plot the converged static study and measure density lobes on the native mesh."""
 
 import argparse
+from dataclasses import dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -9,22 +10,34 @@ import re
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import Normalize, to_rgb
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from scipy.ndimage import label
 
-from cloud import BACKGROUND, COLORS, PROJECT, TEXT, density_figure
+from cloud import BACKGROUND, DENSITY_CMAP, PROJECT, TEXT, VOLUME_BACKGROUND, density_figure
+from sky3d_response.density import DensitySnapshot
 from static_density import read_static_checkpoint, write_static_tdd
 
 
 CASES = {"8be": "⁸Be", "16o": "¹⁶O", "20ne": "²⁰Ne", "8be-fine": "⁸Be · fine mesh"}
-LINE_COLOR = {"8be": "#f7cc85", "16o": "#52c5cd", "20ne": "#aeb5f2", "8be-fine": "#f7cc85"}
+LINE_COLOR = {"8be": "#943a16", "16o": "#1e7374", "20ne": "#49407d", "8be-fine": "#943a16"}
 CUTOFFS = np.round(np.arange(0.020, 0.161, 0.002), 3)
 MIN_COMPONENT_MASS = 0.1
 DISPLAY_MIN = 0.01
-DISPLAY_MAX = 0.16
+DISPLAY_MAX = 0.18
 HALF_WIDTH = 6
+
+
+@dataclass
+class StudyCase:
+    snapshot: DensitySnapshot
+    center: np.ndarray
+    rotation: np.ndarray
+    distance: np.ndarray
+    profile: np.ndarray
+    summary: dict
 
 
 def intrinsic_density(snapshot):
@@ -49,7 +62,7 @@ def intrinsic_density(snapshot):
         "major_axis_xyz": rotation[:, 2].tolist(),
         "principal_rms_fm": np.sqrt(moments).tolist(),
     }
-    return props, relative @ rotation, distance, profile
+    return props, center, rotation, distance, profile
 
 
 def superlevel_sweep(snapshot):
@@ -66,12 +79,12 @@ def superlevel_sweep(snapshot):
 
 
 def measure(snapshot):
-    props, intrinsic_xyz, distance, profile = intrinsic_density(snapshot)
+    props, center, rotation, distance, profile = intrinsic_density(snapshot)
     rho = snapshot.density_fm3
     middle = len(profile) // 2
     left_peak = int(np.argmax(profile[:middle + 1]))
     right_peak = middle + int(np.argmax(profile[middle:]))
-    return {
+    summary = {
         **props,
         "grid": list(rho.shape),
         "spacing_fm": list(snapshot.spacing_fm),
@@ -82,67 +95,116 @@ def measure(snapshot):
         "axis_side_peak_densities_fm-3": profile[[left_peak, right_peak]].tolist(),
         "axis_side_peak_positions_fm": distance[[left_peak, right_peak]].tolist(),
         "superlevel_sweep": superlevel_sweep(snapshot),
-    }, intrinsic_xyz, distance, profile
+    }
+    return StudyCase(snapshot, center, rotation, distance, profile, summary)
+
+
+def density_interpolator(snapshot):
+    return RegularGridInterpolator(
+        (snapshot.x_fm, snapshot.y_fm, snapshot.z_fm),
+        snapshot.density_fm3, bounds_error=False, fill_value=0.0,
+    )
+
+
+def volume_projection(interpolate, center, rotation, grid):
+    """Composite interpolated density front-to-back along orthographic rays."""
+    azimuth, elevation = np.deg2rad([19, 12])
+    right = np.array([np.cos(azimuth), np.sin(azimuth), 0])
+    forward = np.array([-np.sin(azimuth), np.cos(azimuth), 0])
+    vertical = np.array([0, 0, 1])
+    up = np.cos(elevation) * vertical - np.sin(elevation) * forward
+    ray = np.cos(elevation) * forward + np.sin(elevation) * vertical
+    h, v = np.meshgrid(grid, grid)
+    origins = center + h[..., None] * (rotation @ right) + v[..., None] * (rotation @ up)
+    direction = rotation @ ray
+    rgb = np.zeros(h.shape + (3,))
+    transmittance = np.ones(h.shape)
+    step = 0.12  # fm, finer than the native mesh for compositing.
+    # Cover the simulation mesh along each ray, including material outside the image plane.
+    corners = np.array(np.meshgrid(*[(axis[0], axis[-1]) for axis in interpolate.grid]))
+    depths = (corners.reshape(3, -1).T - center) @ direction
+    for depth in np.arange(depths.min() + step / 2, depths.max(), step):
+        rho = interpolate(origins + depth * direction)
+        opacity = -np.expm1(-step * 1.10 * (
+            np.clip((rho - DISPLAY_MIN) / (DISPLAY_MAX - DISPLAY_MIN), 0, 1) ** 1.45
+        ))
+        rgb += (transmittance * opacity)[..., None] * DENSITY_CMAP(rho / DISPLAY_MAX)[..., :3]
+        transmittance *= 1 - opacity
+    return np.clip(rgb + transmittance[..., None] * to_rgb(VOLUME_BACKGROUND), 0, 1)
 
 
 def comparison_figure(data, path):
-    fig = plt.figure(figsize=(13.2, 8.4), facecolor=BACKGROUND)
+    fig = plt.figure(figsize=(11.5, 10.1), facecolor=BACKGROUND)
     layout = fig.add_gridspec(
-        2, 6, height_ratios=(1.55, 1), left=0.08, right=0.91,
-        top=0.84, bottom=0.10, hspace=0.50, wspace=0.65,
+        4, 6, height_ratios=(1, 1, 0.10, 0.83), left=0.105, right=0.89,
+        top=0.855, bottom=0.095, hspace=0.30, wspace=0.68,
     )
-    cmap = LinearSegmentedColormap.from_list("density", [tuple(color) for color in COLORS])
     norm = Normalize(0, DISPLAY_MAX)
-    fig.text(0.08, 0.94, "Static Hartree–Fock density", color=TEXT, size=25, weight="medium")
+    fig.text(0.105, 0.951, "Static nuclear density", color=TEXT, size=28, weight="medium")
     fig.text(
-        0.08, 0.90, "SLy5 · Total neutron + proton density · Dot diameter ∝ ρ",
-        color="#a9b9cd", size=11,
+        0.105, 0.917, "Sky3D Hartree–Fock  ·  SLy5  ·  Total neutron + proton density",
+        color="#465262", size=11,
     )
+    fig.text(0.052, 0.75, "3D volume", rotation=90, va="center", color="#465262", size=10)
+    fig.text(0.052, 0.51, "Central slice", rotation=90, va="center", color="#465262", size=10)
+    extent = (-5, 5, -5, 5)
+    pixels = 240
+    grid = np.linspace(-5 + 5 / pixels, 5 - 5 / pixels, pixels)
+    transverse, longitudinal = np.meshgrid(grid, grid)
     for column, key in enumerate(("8be", "16o", "20ne")):
-        snapshot, xyz, _, _, _ = data[key]
-        rho = snapshot.density_fm3.ravel()
-        visible = rho >= DISPLAY_MIN
-        ax = fig.add_subplot(layout[0, 2 * column:2 * column + 2], projection="3d")
-        ax.set_facecolor(BACKGROUND)
-        ax.set_title(CASES[key], color=TEXT, size=17, pad=2)
-        dots = ax.scatter(
-            *xyz[visible].T, c=rho[visible], cmap=cmap, norm=norm,
-            s=(5.5 * rho[visible] / DISPLAY_MAX) ** 2, linewidths=0,
-            depthshade=False, alpha=0.78,
-        )
-        ax.set(
-            xlim=(-HALF_WIDTH, HALF_WIDTH), ylim=(-HALF_WIDTH, HALF_WIDTH),
-            zlim=(-HALF_WIDTH, HALF_WIDTH), box_aspect=(1, 1, 1),
-            xticks=(-4, 0, 4), yticks=(-4, 0, 4), zticks=(-4, 0, 4),
-        )
-        ax.set_proj_type("ortho")
-        ax.view_init(elev=14, azim=-70)
-        ax.tick_params(colors="#8fa3bd", labelsize=8, pad=-1)
-        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
-            axis.set_pane_color("#152238")
-        ax.grid(False)
-        ax.set_zlabel("fm", color="#8fa3bd", labelpad=-2)
-    bar = fig.colorbar(dots, cax=fig.add_axes([0.927, 0.52, 0.012, 0.24]))
-    bar.set_label("ρ (fm⁻³)", color=TEXT)
-    bar.ax.tick_params(colors="#a9b9cd")
+        case = data[key]
+        cols = slice(2 * column, 2 * column + 2)
+        interpolate = density_interpolator(case.snapshot)
+        volume = fig.add_subplot(layout[0, cols])
+        volume.imshow(volume_projection(interpolate, case.center, case.rotation, grid),
+                      extent=extent, origin="lower")
+        volume.set_title(CASES[key], color=TEXT, size=16, pad=9)
+        volume.set_axis_off()
+        if column == 0:
+            volume.plot([-4.1, -2.1], [-3.9, -3.9], color="white", linewidth=1.1)
+            volume.text(-3.1, -4.2, "2 fm", ha="center", va="top", color="white", size=8)
+
+        point = (case.center + transverse[..., None] * case.rotation[:, 0]
+                 + longitudinal[..., None] * case.rotation[:, 2])
+        density = interpolate(point)
+        section = fig.add_subplot(layout[1, cols])
+        section.imshow(density, extent=extent, origin="lower", cmap=DENSITY_CMAP, norm=norm)
+        section.contour(grid, grid, density, levels=np.arange(0.02, DISPLAY_MAX, 0.02),
+                        colors="white", linewidths=0.42, alpha=0.56)
+        section.set(xlabel="Transverse (fm)", xticks=(-4, -2, 0, 2, 4), yticks=(-4, -2, 0, 2, 4))
+        if column == 0:
+            section.set_ylabel("Along principal axis (fm)")
+        else:
+            section.tick_params(labelleft=False)
+        section.tick_params(colors="#465262", labelsize=8, length=3)
+        for spine in section.spines.values():
+            spine.set_visible(False)
+    bar = fig.colorbar(ScalarMappable(norm=norm, cmap=DENSITY_CMAP),
+                       cax=fig.add_axes([0.884, 0.425, 0.012, 0.188]),
+                       ticks=np.arange(0, DISPLAY_MAX + 0.001, 0.03), format="%.2f")
+    bar.set_label("ρ (fm⁻³)", color=TEXT, size=9)
+    bar.ax.tick_params(colors="#465262", labelsize=8, length=2)
     bar.outline.set_visible(False)
 
-    axial = fig.add_subplot(layout[1, :3])
-    components = fig.add_subplot(layout[1, 3:])
+    axial = fig.add_subplot(layout[3, :3])
+    components = fig.add_subplot(layout[3, 3:])
     for axis in (axial, components):
         axis.set_facecolor(BACKGROUND)
-        axis.tick_params(colors="#a9b9cd", labelsize=9)
-        axis.grid(axis="y", color="#2a3a52", linewidth=0.6)
-        for spine in axis.spines.values():
-            spine.set_color("#425671")
+        axis.tick_params(colors="#465262", labelsize=8, length=3)
+        axis.grid(axis="y", color="#e1e5ea", linewidth=0.65)
+        axis.set_axisbelow(True)
+        for edge in ("top", "right"):
+            axis.spines[edge].set_visible(False)
+        for edge in ("left", "bottom"):
+            axis.spines[edge].set_color("#adb7c2")
     for key in data:
-        _, _, distance, density, _ = data[key]
+        case = data[key]
         axial.plot(
-            distance, density, color=LINE_COLOR[key], label=CASES[key], linewidth=1.8,
+            case.distance, case.profile, color=LINE_COLOR[key], label=CASES[key], linewidth=1.55,
             linestyle="--" if key == "8be-fine" else "-",
         )
     axial.set(xlim=(-5.1, 5.1), ylim=(0, 0.17))
-    axial.set_title("Density along the longest principal axis", color=TEXT, loc="left", pad=10)
+    axial.set_title("Axial density profile", color=TEXT, loc="left", pad=10)
     axial.set_xlabel("Distance from density center (fm)", color=TEXT)
     axial.set_ylabel("ρ (fm⁻³)", color=TEXT)
     axial.legend(frameon=False, labelcolor=TEXT, fontsize=8, ncols=2, loc="lower center")
@@ -150,7 +212,7 @@ def comparison_figure(data, path):
     for key, linestyle in (("8be", "-"), ("8be-fine", "--")):
         if key not in data:
             continue
-        sweep = data[key][-1]["superlevel_sweep"]
+        sweep = data[key].summary["superlevel_sweep"]
         components.step(
             [row["cutoff_fm-3"] for row in sweep],
             [len(row["component_integrals"]) for row in sweep],
@@ -158,12 +220,12 @@ def comparison_figure(data, path):
             linewidth=1.9, linestyle=linestyle,
         )
     components.set(xlim=(0.102, 0.147), ylim=(-0.12, 2.36), yticks=(0, 1, 2))
-    components.set_title("⁸Be regions above the density cutoff", color=TEXT, loc="left", pad=10)
+    components.set_title("⁸Be · Density connectivity", color=TEXT, loc="left", pad=10)
     components.set_xlabel("Density cutoff (fm⁻³)", color=TEXT)
     components.set_ylabel("Connected regions", color=TEXT)
     components.legend(frameon=False, labelcolor=TEXT, fontsize=8, loc="lower left")
-    fig.text(0.91, 0.03, "Regions counted if ∫ρ d³r ≥ 0.1", color="#a9b9cd", size=9, ha="right")
-    fig.savefig(path, dpi=155, facecolor=BACKGROUND)
+    fig.text(0.89, 0.031, "Regions counted if ∫ρ d³r ≥ 0.1", color="#465262", size=8, ha="right")
+    fig.savefig(path, dpi=180, facecolor=BACKGROUND)
     plt.close(fig)
 
 
@@ -179,13 +241,14 @@ def study(runs, output, results):
         log = (case / "sky3d.log").read_text()
         if f"Static convergence criterion met at iteration {snapshot.iteration}." not in log:
             raise ValueError(f"{case}: checkpoint iteration lacks a convergence record")
-        summary, xyz, distance, profile = measure(snapshot)
+        measured = measure(snapshot)
+        summary = measured.summary
         summary["checkpoint_sha256"] = sha256(checkpoint.read_bytes()).hexdigest()
         convergence = re.search(r"Final pre-gradient fluctuations \(MeV\): h\*\*2=\s*([^,]+)", log)
         if convergence:
             summary["final_h2_fluctuation_mev"] = float(convergence[1])
         summaries[key] = summary
-        data[key] = snapshot, xyz, distance, profile, summary
+        data[key] = measured
         write_static_tdd(output / f"{key}.tdd", snapshot)
         split_cutoffs = [
             row["cutoff_fm-3"] for row in summary["superlevel_sweep"]
