@@ -149,3 +149,58 @@ bash projects/tdhf_density_cloud/run_excitation.sh \
   projects/tdhf_density_cloud/runs/excitation-build/gpu/sky3d.gpu
 python projects/tdhf_density_cloud/excitation.py
 ```
+
+## Static fragment overlap scan
+
+This test compares the converged ¹⁶O Slater determinant with fixed,
+self-consistent ¹²C + ⁴He fragment determinants. The fragment states were
+converged with SLy5, Coulomb, and zero pairing on the same 40³ mesh and
+0.6 fm spacing as ¹⁶O. Independent spherical and oblate oscillator seeds
+were used for ¹²C. The ⁸Be checkpoint and two copies of the ⁴He reference
+provide a comparison using the same overlap calculation.
+
+| Target and template | Peak squared overlap | Separation at peak | Squared overlap at 4 fm |
+| --- | ---: | ---: | ---: |
+| ¹⁶O with ¹²C + α | 0.145 | 1.0 fm | 0.000605 |
+| ⁸Be with α + α along its long axis | 0.785 | 2.7 fm | 0.578 |
+
+Both ¹²C seeds converged to the same nearly spherical occupied subspace
+within numerical precision. The ¹⁶O result is the same along all three
+Cartesian directions at the precision quoted. The overlap peaks where the
+two fragment centers are close and falls sharply at larger separations.
+The ⁸Be benchmark retains a substantial two-fragment overlap at larger
+separation and has negligible overlap for transverse displacements.
+[Overlap figure](results/cluster-overlap.png)
+· [Scan data](results/cluster-overlap.csv)
+· [Checkpoint and validation details](results/cluster-overlap.json)
+
+For each Cartesian direction, the centers are translated from −8 to 8 fm
+in relative separation, in 0.1 fm increments. The individual shifts keep
+the mass-weighted center fixed. We translate the occupied spinors using
+Fourier phases and evaluate neutron and proton determinants independently.
+For each species, the squared determinant of the target-to-fragment
+overlap matrix is divided by the determinant of the fragment Gram matrix.
+The product is the squared overlap with the normalized, antisymmetrized
+template. The coincident ⁴He + ⁴He template has a singular Gram matrix and
+is excluded. Direct Fourier shifts followed by real-space QR
+orthonormalization cross-check the peak and 4 fm value in each direction.
+[Published determinant overlap method](https://doi.org/10.1103/PhysRevC.74.044311)
+
+The plotted densities of the templates are computed from their
+orthonormalized spinors. The overlap curves compare a single intrinsic
+determinant at each separation. Extracting a state-resolved cluster
+overlap requires projection and a mixed many-body state with a specified
+cluster channel. [Projected cluster calculation](https://doi.org/10.1103/PhysRevC.89.024302)
+
+Prepare the ¹⁶O and ⁸Be checkpoints with the static study runner above,
+then run the fragment preparation and scan. This run used the OpenMP CPU
+executable for ⁴He and the CUDA executable for ¹²C. The preparation script
+also accepts the CPU executable for both, by omitting its third argument.
+
+```bash
+bash projects/tdhf_density_cloud/run_overlap.sh \
+  projects/tdhf_density_cloud/runs/static-study/build/sky3d.omp \
+  projects/tdhf_density_cloud/runs/overlap-adaptive \
+  projects/tdhf_density_cloud/runs/excitation-build/gpu/sky3d.gpu
+python projects/tdhf_density_cloud/cluster_overlap.py
+```

@@ -1,0 +1,255 @@
+{
+  "functional": "Sly5",
+  "grid": [
+    40,
+    40,
+    40
+  ],
+  "spacing_fm": [
+    0.6,
+    0.6,
+    0.6
+  ],
+  "fragment_executable_sha256": {
+    "helium": "c15741b1a8615b906260f56273a0d7af392147b7704d370484990c306b809c90",
+    "carbon": "354937c0891b214575ac11c5e9fc3a7d5683e0453dfa4a6e05e5c9952f503fd1"
+  },
+  "minimum_accepted_gram_eigenvalue": 1e-08,
+  "squared_overlap_between_converged_carbon_seeds": 1.0,
+  "input_states": {
+    "16o": {
+      "sha256": "837e7acbef074326d1317692327b4fbbcd4e6a5e97dad62a5ce0675e3ef51f08",
+      "converged_iteration": 347,
+      "center_before_alignment_fm": [
+        9.205903843988239e-16,
+        5.176516178758931e-16,
+        8.533810096421319e-17
+      ],
+      "principal_rms_fm": [
+        1.5704371628338136,
+        1.570437162843867,
+        1.5704371628568308
+      ],
+      "cartesian_rms_fm": [
+        1.5704371628338136,
+        1.5704371628438674,
+        1.5704371628568308
+      ],
+      "max_occupied_gram_error": 8.54953415149551e-15
+    },
+    "8be": {
+      "sha256": "9706af535b78a5c4ae821a26b8bd49d389a3dca23cb5b9fb6db2bb34ae58356f",
+      "converged_iteration": 1154,
+      "center_before_alignment_fm": [
+        5.123216223547591e-16,
+        2.3986092408536085e-15,
+        3.4737058279480206e-16
+      ],
+      "principal_rms_fm": [
+        1.1960751688027214,
+        1.1960751688031217,
+        2.115660897522831
+      ],
+      "cartesian_rms_fm": [
+        2.115660897522831,
+        1.1960751688031215,
+        1.1960751688027214
+      ],
+      "max_occupied_gram_error": 7.549516567451064e-15
+    },
+    "4he": {
+      "sha256": "e3aa37676e5479eb7c0a76850689c6f20e0b4c5fb069a7f79ca0969f7b7a898b",
+      "converged_iteration": 418,
+      "center_before_alignment_fm": [
+        3.636775000998236e-17,
+        4.443000641934017e-16,
+        1.7914659578990864e-16
+      ],
+      "principal_rms_fm": [
+        1.2503706397196643,
+        1.2503706397196646,
+        1.2503706397196652
+      ],
+      "cartesian_rms_fm": [
+        1.2503706397196652,
+        1.2503706397196646,
+        1.2503706397196643
+      ],
+      "max_occupied_gram_error": 1.1102230246251565e-14
+    },
+    "12c": {
+      "sha256": "b782896fa65f7330b9fcee50067bf0f0fae52ee52d10a1f702fd69d3d1d80d36",
+      "converged_iteration": 2099,
+      "center_before_alignment_fm": [
+        -1.210097966682724e-11,
+        -1.5371553005206775e-11,
+        2.5214992023933623e-12
+      ],
+      "principal_rms_fm": [
+        1.449887814256177,
+        1.4498878165377174,
+        1.4498878165377398
+      ],
+      "cartesian_rms_fm": [
+        1.4498878165377174,
+        1.4498878165377396,
+        1.449887814256177
+      ],
+      "max_occupied_gram_error": 1.3322676303149558e-14
+    },
+    "12c-oblate": {
+      "sha256": "82889134d1c5617c5d538830587ebcb12a1f7500ab6984cf4a894e7648fda722",
+      "converged_iteration": 2110,
+      "center_before_alignment_fm": [
+        2.6918474686501244e-11,
+        -9.195123256859727e-12,
+        -1.0318621722696728e-11
+      ],
+      "principal_rms_fm": [
+        1.4498878142887017,
+        1.4498878165214657,
+        1.4498878165214697
+      ],
+      "cartesian_rms_fm": [
+        1.4498878165214657,
+        1.44988781652147,
+        1.449887814288702
+      ],
+      "max_occupied_gram_error": 4.440892251651638e-15
+    }
+  },
+  "comparisons": {
+    "16o_12c_symmetric_seed": {
+      "x": {
+        "peak": {
+          "separation_fm": 1.0,
+          "squared_overlap": 0.14494301380967897
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 0.0006048509411476437
+        },
+        "squared_overlap_at_4_fm": 0.0006048509411476437,
+        "squared_overlap_at_zero": 1.280689632600682e-115,
+        "max_abs_sign_reversal_difference": 5.10702591327572e-15,
+        "max_abs_qr_crosscheck_error": 2.7033930649622562e-14
+      },
+      "y": {
+        "peak": {
+          "separation_fm": 1.0,
+          "squared_overlap": 0.14494301380998742
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 0.0006048509411768094
+        },
+        "squared_overlap_at_4_fm": 0.0006048509411768094,
+        "squared_overlap_at_zero": 5.947548687385265e-116,
+        "max_abs_sign_reversal_difference": 9.520162436160717e-15,
+        "max_abs_qr_crosscheck_error": 3.269606807521086e-14
+      },
+      "z": {
+        "peak": {
+          "separation_fm": 1.0,
+          "squared_overlap": 0.14494301587818062
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 0.0006048509641638227
+        },
+        "squared_overlap_at_4_fm": 0.0006048509641638227,
+        "squared_overlap_at_zero": 9.178043883396494e-116,
+        "max_abs_sign_reversal_difference": 8.604228440844963e-15,
+        "max_abs_qr_crosscheck_error": 2.914335439641036e-14
+      }
+    },
+    "16o_12c_oblate_seed": {
+      "x": {
+        "peak": {
+          "separation_fm": 1.0,
+          "squared_overlap": 0.14494301382610675
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 0.0006048509413235056
+        },
+        "squared_overlap_at_4_fm": 0.0006048509413235056,
+        "squared_overlap_at_zero": 4.646463389089322e-120,
+        "max_abs_sign_reversal_difference": 6.38378239159465e-15,
+        "max_abs_qr_crosscheck_error": 3.635980405647388e-15
+      },
+      "y": {
+        "peak": {
+          "separation_fm": 1.0,
+          "squared_overlap": 0.1449430138264291
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 0.0006048509413528534
+        },
+        "squared_overlap_at_4_fm": 0.0006048509413528534,
+        "squared_overlap_at_zero": 3.4223622468988883e-119,
+        "max_abs_sign_reversal_difference": 6.300515664747763e-15,
+        "max_abs_qr_crosscheck_error": 4.413136522884997e-15
+      },
+      "z": {
+        "peak": {
+          "separation_fm": 1.0,
+          "squared_overlap": 0.14494301584519387
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 0.0006048509638118708
+        },
+        "squared_overlap_at_4_fm": 0.0006048509638118708,
+        "squared_overlap_at_zero": 1.3424567595430622e-118,
+        "max_abs_sign_reversal_difference": 8.118505867571457e-15,
+        "max_abs_qr_crosscheck_error": 7.077671781985373e-15
+      }
+    },
+    "8be_two_alpha": {
+      "x": {
+        "peak": {
+          "separation_fm": 2.7,
+          "squared_overlap": 0.7851429983861665
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 0.5784761110441429
+        },
+        "squared_overlap_at_4_fm": 0.5784761110441429,
+        "squared_overlap_at_zero": null,
+        "max_abs_sign_reversal_difference": 1.021405182655144e-13,
+        "max_abs_qr_crosscheck_error": 1.2878587085651816e-14
+      },
+      "y": {
+        "peak": {
+          "separation_fm": 0.1,
+          "squared_overlap": 1.8300970133930203e-08
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 3.7214680917407267e-09
+        },
+        "squared_overlap_at_4_fm": 3.7214680917407267e-09,
+        "squared_overlap_at_zero": null,
+        "max_abs_sign_reversal_difference": 1.7453510924868884e-20,
+        "max_abs_qr_crosscheck_error": 3.4348509500141964e-19
+      },
+      "z": {
+        "peak": {
+          "separation_fm": 0.1,
+          "squared_overlap": 1.8300970130716682e-08
+        },
+        "peak_at_or_above_4_fm": {
+          "separation_fm": 4.0,
+          "squared_overlap": 3.721468091066341e-09
+        },
+        "squared_overlap_at_4_fm": 3.721468091066341e-09,
+        "squared_overlap_at_zero": null,
+        "max_abs_sign_reversal_difference": 9.979106909839726e-21,
+        "max_abs_qr_crosscheck_error": 3.2625326848071496e-19
+      }
+    }
+  }
+}
