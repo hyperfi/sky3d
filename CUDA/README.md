@@ -31,7 +31,9 @@ integrated implementation.
 
 The [200 fm/c grid sweep](results/rtx5070-crossover-200/README.md) records
 the RTX 5070 timings for oxygen-16, tin-120 and lead-208, with a comparison
-against the RTX A2000 and Xeon workstation.
+against the RTX A2000 and Xeon workstation. A later
+[32-point derivative kernel](results/rtx5070-grid32/README.md) cut 32³ job
+times by 31% for tin-120 and lead-208.
 
 The completed 40³/0.6 fm 20Ne benchmark takes **19.8037 s on GPU versus
 63.1325 s on the best measured parallel CPU: 3.1879x faster**. These are

@@ -267,6 +267,96 @@ __global__ void derivative36(const Z* input,Z* first,Z* second,int lines,int str
   }
 }
 
+// exp(-2 pi i m/32) for the 4 x 8 Cooley-Tukey twiddles; m=r*k1 never exceeds 21.
+__device__ const Z twiddle32[22]={
+  {1.0,0.0},
+  {0.98078528040323044913,-0.19509032201612826785},
+  {0.92387953251128675613,-0.38268343236508977173},
+  {0.83146961230254523708,-0.55557023301960222474},
+  {0.70710678118654752440,-0.70710678118654752440},
+  {0.55557023301960222474,-0.83146961230254523708},
+  {0.38268343236508977173,-0.92387953251128675613},
+  {0.19509032201612826785,-0.98078528040323044913},
+  {0.0,-1.0},
+  {-0.19509032201612826785,-0.98078528040323044913},
+  {-0.38268343236508977173,-0.92387953251128675613},
+  {-0.55557023301960222474,-0.83146961230254523708},
+  {-0.70710678118654752440,-0.70710678118654752440},
+  {-0.83146961230254523708,-0.55557023301960222474},
+  {-0.92387953251128675613,-0.38268343236508977173},
+  {-0.98078528040323044913,-0.19509032201612826785},
+  {-1.0,0.0},
+  {-0.98078528040323044913,0.19509032201612826785},
+  {-0.92387953251128675613,0.38268343236508977173},
+  {-0.83146961230254523708,0.55557023301960222474},
+  {-0.70710678118654752440,0.70710678118654752440},
+  {-0.55557023301960222474,0.83146961230254523708}};
+
+// Natural-order 8-point transform in registers: one radix-2 split, then two 4-point DFTs.
+template<bool Inverse>
+__device__ inline void register_fft8(Z (&a)[8]){
+  #pragma unroll
+  for(int j=0;j<4;j++){
+    Z sum=a[j]+a[j+4];
+    a[j+4]=line_twiddle<4,Inverse>(a[j]-a[j+4],j);
+    a[j]=sum;
+  }
+  #pragma unroll
+  for(int half=0;half<8;half+=4){
+    Z s0=a[half]+a[half+2],s1=a[half]-a[half+2];
+    Z s2=a[half+1]+a[half+3],s3=line_rotate<Inverse>(a[half+1]-a[half+3]);
+    a[half]=s0+s2;a[half+1]=s1+s3;a[half+2]=s0-s2;a[half+3]=s1-s3;
+  }
+  // Even outputs are in a[0..3] and odd outputs in a[4..7].
+  Z e1=a[1],e2=a[2],e3=a[3];
+  a[1]=a[4];a[2]=e1;a[4]=e2;a[3]=a[5];a[5]=a[6];a[6]=e3;
+}
+
+// Four lanes per line and eight adjacent lines per warp, as in derivative36.
+// Point 8*c+r sits in lane column c, register r. The lane transform leaves
+// frequency k1=bitrev(c); after the twiddles, register k2 holds mode k1+4*k2.
+template<bool Accumulate,bool Curvature,bool Contiguous=false>
+__global__ void derivative32(const Z* input,Z* first,Z* second,int lines,int stride,
+                             const SpectralFactors* factors){
+  int lane=threadIdx.x%32,column=lane/8;
+  int line=blockIdx.x*(blockDim.x/4)+(threadIdx.x/32)*8+lane%8;
+  if(line>=lines) return;
+  // The other grid lengths are even, so each participating warp owns eight full lines.
+  int base=Contiguous?line*32:(line/stride)*(32*stride)+line%stride;
+  int k1=((column&1)<<1)|(column>>1);
+  int points[8];
+  Z values[8],gradients[8];
+  #pragma unroll
+  for(int r=0;r<8;r++){
+    points[r]=base+(8*column+r)*(Contiguous?1:stride);
+    values[r]=line_fft4<false>(input[points[r]],lane);
+    if(r) values[r]=values[r]*twiddle32[r*k1];
+  }
+  register_fft8<false>(values);
+  #pragma unroll
+  for(int r=0;r<8;r++){
+    const SpectralFactors factor=factors[k1+4*r];
+    gradients[r]=factor.first*Z{-values[r].y,values[r].x};
+    if constexpr(Curvature) values[r]=factor.second*values[r];
+  }
+  register_fft8<true>(gradients);
+  #pragma unroll
+  for(int r=0;r<8;r++){
+    Z g=r?gradients[r]*conjugate(twiddle32[r*k1]):gradients[r];
+    Z v=line_fft4<true>(g,lane);
+    if constexpr(Accumulate) first[points[r]]=first[points[r]]+v;
+    else first[points[r]]=v;
+  }
+  if constexpr(Curvature){
+    register_fft8<true>(values);
+    #pragma unroll
+    for(int r=0;r<8;r++){
+      Z v=r?values[r]*conjugate(twiddle32[r*k1]):values[r];
+      second[points[r]]=line_fft4<true>(v,lane);
+    }
+  }
+}
+
 __global__ void spectral_scale(Z* first,Z* second,int count,int n,const SpectralFactors* factors){
   int t=blockIdx.x*blockDim.x+threadIdx.x;
   if(t>=count) return;
@@ -723,6 +813,22 @@ struct State:PlanSet{
   template<bool Accumulate=false>
   void derivative(const Z* input,int axis,Z* first,Z* second_output=nullptr){
     int n=axis==0?nx:(axis==1?ny:nz);
+    if(n==32){
+      int lines=count/32,blocks32=(lines+31)/32;
+      if(axis==0){
+        if(second_output)
+          derivative32<Accumulate,true,true><<<blocks32,128,0,stream>>>(input,first,second_output,lines,1,spectral_factors[axis]);
+        else
+          derivative32<Accumulate,false,true><<<blocks32,128,0,stream>>>(input,first,nullptr,lines,1,spectral_factors[axis]);
+      }else{
+        int stride=axis==1?nx:nx*ny;
+        if(second_output)
+          derivative32<Accumulate,true><<<blocks32,128,0,stream>>>(input,first,second_output,lines,stride,spectral_factors[axis]);
+        else
+          derivative32<Accumulate,false><<<blocks32,128,0,stream>>>(input,first,nullptr,lines,stride,spectral_factors[axis]);
+      }
+      return;
+    }
     if(!Accumulate&&axis==0&&n==24){
       int lines=count/24;
       if(second_output)
@@ -799,7 +905,7 @@ struct State:PlanSet{
   void hpsi(const Z* input,DerivativeCache cache=DerivativeCache::none,
             bool advance=false,double coefficient=0){
     const bool fuse_axes=nx==24&&ny==24&&nz==24;
-    const bool pair_spins=nx==ny&&ny==nz&&(nx==36||nx==40)&&states<=65535;
+    const bool pair_spins=nx==ny&&ny==nz&&(nx==32||nx==36||nx==40)&&states<=65535;
     // On these meshes the paired X update also initializes h.
     if(!pair_spins) h_local<<<blocks(),256,0,stream>>>(input,h,count,g,iq,u,s);
     for(int axis=0;axis<3;axis++){
