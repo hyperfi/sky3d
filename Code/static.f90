@@ -216,10 +216,12 @@ CONTAINS
 !--------------------------------------------------------------------------- 
   SUBROUTINE statichf
     LOGICAL, PARAMETER :: taddnew=.TRUE. ! mix old and new densities
+    LOGICAL :: converged
     INTEGER :: iq,nst,firstiter
     REAL(db) :: sumflu,denerg
     REAL(db),PARAMETER :: addnew=0.2D0,addco=1.0D0-addnew      
     ! Step 1: initialization
+    converged=.FALSE.
     IF(tdiag) ALLOCATE(hmatr(nstmax,nstmax))
     IF(trestart) THEN
        firstiter=iter+1
@@ -270,6 +272,8 @@ CONTAINS
        ! Step 5: gradient step
        delesum=0.0D0  
        sumflu=0.0D0
+       ! Assemble against one unchanged basis before any thread updates psi.
+       IF(tdiag.AND.iter>20) CALL build_static_hmatrix
        !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(nst,denerg) &
        !$OMP    SCHEDULE(STATIC) REDUCTION(+: sumflu , delesum)
        DO nst=1,nstmax
@@ -313,7 +317,7 @@ CONTAINS
        ENDIF
        CALL skyrme
        ! calculate and print information
-       IF(mprint>0.AND.MOD(iter,mprint)==0) THEN
+       IF(output_due(iter,mprint)) THEN
           CALL sp_properties
           CALL sinfo
        ELSEIF(tvaryx_0) THEN
@@ -322,10 +326,11 @@ CONTAINS
        ENDIF
        ! Step 9: check for convergence, saving wave functions
        IF(sumflu/nstmax<serr.AND.iter>1) THEN
+          converged=.TRUE.
           CALL write_wavefunctions
           EXIT Iteration  
        END IF
-       IF(MOD(iter,mrest)==0) THEN  
+       IF(output_due(iter,mrest)) THEN
           CALL write_wavefunctions
        ENDIF
        ! Step 10: update step size for the next iteration
@@ -342,6 +347,17 @@ CONTAINS
           ehfprev=ehf
        END IF
     END DO Iteration
+    IF(wflag) THEN
+       IF(converged) THEN
+          WRITE(*,'(A,I0,A)') ' Static convergence criterion met at iteration ',iter,'.'
+       ELSE
+          WRITE(*,'(A,I0,A)') ' WARNING: static iteration limit ',maxiter, &
+               ' reached without meeting serr.'
+       ENDIF
+       WRITE(*,'(A,ES16.8,A,ES16.8,A,ES16.8)') &
+            ' Final pre-gradient fluctuations (MeV): h**2=',sumflu/nstmax, &
+            ', h*h=',SUM(wocc*sp_efluct2)/nstmax,', serr=',serr
+    ENDIF
     IF(tdiag) DEALLOCATE(hmatr)
   END SUBROUTINE statichf
 !---------------------------------------------------------------------------  
@@ -365,9 +381,8 @@ CONTAINS
 !!     <tt>xnormb/xnorm</tt> thus corresponds
 !!     to the expectation value \f$ \|\hat h\| \f$ in \c psin.
 !!
-!!     Then the matrix elements of \f$ \hat h \f$ with all other states of the same
-!!     isospin are calculated and inserted into \c hmatr; in the diagonal
-!!     matrix elements the energy shift \f$ \epsilon \f$ is added back.
+!!     The diagonalization matrix is assembled separately before the gradient
+!!     loop, using an unchanged basis in \c build_static_hmatrix.
 !!  -# for the calculation of the fluctuation in the
 !!     single-particle energy, the quantity
 !!     \f[ {\tt exph2}=\langle {\tt psin}|\hat h^2|{\tt psin}\rangle \f]
@@ -378,7 +393,8 @@ CONTAINS
 !!     similarly for the second fluctuation measure
 !!     \f[ {\tt sp\_efluct2}=\sqrt{\|\hat h\,{\tt psin}\|^2/\|{\tt psin}\|^2-\|\hat
 !!     h\|^2}. \f]
-!!     They are calculated only for time steps with output turned on.
+!!     They are calculated every iteration because convergence must be
+!!     independent of the print interval.
 !!  -# now the damping is performed. We first compute
 !!     \f[ |{\tt ps1}\rangle-{\tt xnormb}\,|{\tt psin}\rangle=\left(\hat h
 !!     -\langle {\tt psin}|\hat h|{\tt psin}\rangle\right)\,|{\tt
@@ -427,26 +443,18 @@ CONTAINS
     INTENT(INOUT) :: spe,psin
     REAL(db) :: x0act,esf,enrold,xnorm,xnormb,exph2,varh2
     COMPLEX(db) :: ps1(nx,ny,nz,2),ps2(nx,ny,nz,2)
-    INTEGER :: nst2
     ! Step 1:(h-esf) on psin yields ps1.                        *
     esf=spe 
     CALL hpsi(iq,esf,psin,ps1)
     ! Step 2: calculate matrix elements
     xnorm=rpsnorm(psin)
     xnormb=overlap(psin,ps1)
-    DO nst2=1,nstmax
-       IF(tdiag.AND.isospin(nst2)==isospin(nst))   &
-            hmatr(nst2,nst)=overlap(psi(:,:,:,:,nst2),ps1)
-    ENDDO
-    IF(tdiag) hmatr(nst,nst)=hmatr(nst,nst)+spe
     ! Step 3: calculate fluctuation, i.e. <h*h> and |h|**2
-    IF((mprint>0.AND.MOD(iter,mprint)==0).OR.tvaryx_0) THEN  
-       CALL hpsi(iq,esf,ps1,ps2)
-       exph2=overlap(psin,ps2)
-       varh2=rpsnorm(ps1)
-       sp_efluct1(nst)=SQRT(ABS(exph2/xnorm-(xnormb/xnorm)**2))  
-       sp_efluct2(nst)=SQRT(ABS(varh2/xnorm-(xnormb/xnorm)**2))  
-    ENDIF
+    CALL hpsi(iq,esf,ps1,ps2)
+    exph2=overlap(psin,ps2)
+    varh2=rpsnorm(ps1)
+    sp_efluct1(nst)=SQRT(ABS(exph2/xnorm-(xnormb/xnorm)**2))  
+    sp_efluct2(nst)=SQRT(ABS(varh2/xnorm-(xnormb/xnorm)**2))  
     ! Step 4: the damping step
     IF(e0dmp>0.0D0) THEN  
        ps1=ps1 - xnormb*psin
@@ -468,13 +476,29 @@ CONTAINS
     spe=xnormb+esf  
     denerg=(enrold-spe)/ABS(spe)  
   END SUBROUTINE grstep
+  ! Build the matrix while psi is read-only. Grstep updates psi in place;
+  ! reading other states there races with the OpenMP gradient loop.
+  SUBROUTINE build_static_hmatrix
+    USE Trivial, ONLY: overlap
+    INTEGER :: nst,nst2
+    COMPLEX(db) :: hp(nx,ny,nz,2)
+    !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(nst,nst2,hp) SCHEDULE(STATIC)
+    DO nst=1,nstmax
+       CALL hpsi(isospin(nst),0.0D0,psi(:,:,:,:,nst),hp)
+       DO nst2=1,nstmax
+          IF(isospin(nst2)==isospin(nst)) &
+               hmatr(nst2,nst)=overlap(psi(:,:,:,:,nst2),hp)
+       ENDDO
+    ENDDO
+    !$OMP END PARALLEL DO
+  END SUBROUTINE build_static_hmatrix
 !---------------------------------------------------------------------------  
 ! DESCRIPTION: diagstep
 !> @brief
 !!This subroutine performs a diagonalization of the single-particle
 !!Hamiltonian using the LAPACK routine \c ZHEEVD. This is of course
 !!done separately for protons and neutrons indexed by \c iq. The
-!!matrix \c hmatr is produced in \c grstep.
+!!matrix \c hmatr is produced in \c build_static_hmatrix.
 !>
 !> @details
 !!We do not give excessive detail here but summarize the main
