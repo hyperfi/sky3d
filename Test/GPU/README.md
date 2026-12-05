@@ -44,6 +44,7 @@ The 10 fm/c demo is too short for a strength function. Over a run of length
 a resolved spectrum, increase `nt` to cover hundreds to thousands of fm/c,
 then analyze `quadrupoles.res` with the
 [response analysis tool](../../Utils/Strength_Calculation/README.md).
+[`Test/GR`](../GR/README.md) is a complete 2,000 fm/c example.
 
 ## Optional CPU reference comparison
 

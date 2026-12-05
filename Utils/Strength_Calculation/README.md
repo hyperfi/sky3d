@@ -49,6 +49,9 @@ The demonstration is a normalization test, not a Sky3D prediction. For a real
 run, copy `examples/synthetic_e1.toml`, replace the run path and channel list,
 and keep the configuration beside the resulting data.
 
+[`Test/GR`](../../Test/GR/README.md) is a complete Sky3D example: an oxygen-16
+quadrupole run whose output `examples/test_gr_q20.toml` analyzes.
+
 For a scratch validation that leaves the checkout untouched:
 
 ```bash
