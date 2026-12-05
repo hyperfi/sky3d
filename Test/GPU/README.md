@@ -39,6 +39,12 @@ reads that checkpoint, writes `dynamic.tdhf` at step 100, and produces
 protons). Check `static.log` or `dynamic.log` in the printed run directory
 if a completion message is missing.
 
+The 10 fm/c demo is too short for a strength function. Over a run of length
+`T`, the energy resolution is `2 pi hbar / T`, about 124 MeV here. To obtain
+a resolved spectrum, increase `nt` to cover hundreds to thousands of fm/c,
+then analyze `quadrupoles.res` with the
+[response analysis tool](../../Utils/Strength_Calculation/README.md).
+
 ## Optional CPU reference comparison
 
 After the GPU run, use the same terminal at the repository root. The CPU
@@ -85,5 +91,5 @@ PY
 )
 ```
 
-For independent CPU/GPU ground-state checks and full-field comparisons,
-see the [release validation commands](../../docs/GPU_QUICKSTART.md#4-optional-release-validation).
+To run the unit tests for the preflight check and the Fourier derivative
+kernels, see the [build guide](../../docs/GPU_QUICKSTART.md#4-optional-release-validation).

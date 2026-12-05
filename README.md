@@ -18,4 +18,9 @@ It represents wave functions in a symmetry-unrestricted three-dimensional cartes
 
 This is the v1.2 of the code which include an external boost of multipole type where the user can provide custom input that decides the nature of the multipole (monopole, quadrupole, octupole, and so on) boost. The principal aim is to calculate the multipole strength function, which is the Fourier transform of the time-dependent expectation value of the multipole operator, which has the same form as the external boost. The proper unit conversion is done so that we can extract the exact unit of the thus calculated strength function, which is comparable to the available literature in the field. The boundary conditions are chosen such that a Woods-Saxon-like function cuts off the external field, driving it to zero at the boundary.
 
+To turn the `*.res` time signals of a dynamic run into strength functions, use
+the [response analysis tool](Utils/Strength_Calculation/README.md) in
+`Utils/Strength_Calculation`. It also reports sum-rule moments and, for E1,
+photoabsorption cross sections and the dipole polarizability.
+
 
