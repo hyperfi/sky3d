@@ -65,6 +65,14 @@ def find_cuda():
     return cuda, nvcc, lib_dir
 
 
+def git_output(*args):
+    """Return git's output for provenance, or None for a source archive without git."""
+    try:
+        return subprocess.check_output(['git', *args], cwd=REPO, text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def run_build(cmd, log_path, cwd=None):
     with log_path.open('w') as log:
         try:
@@ -136,13 +144,14 @@ def main():
         run_build(cmd, path / 'build.log', cwd=path)
         print('Built:', path / f'sky3d.{name}', flush=True)
     sources = [p for p in (REPO / 'Code').iterdir() if p.suffix in {'.f90', '.f', '.data'} or p.name == 'Makefile']
+    status = git_output('status', '--porcelain', '--untracked-files=no')
     sources += list((REPO / 'CUDA').glob('*.cuh')) + list((REPO / 'CUDA').glob('*.f90')) + [REPO / 'CUDA/sky_gpu.cu', Path(__file__).resolve()]
     metadata = dict(arch=args.arch, cuda_home=str(cuda), nvcc_path=str(nvcc), cuda_lib_dir=str(cuda_lib),
                     host_compiler=str(host_compiler) if host_compiler is not None else None, variants=variants,
                     nvcc=subprocess.check_output([str(nvcc), '--version'], text=True).strip(),
                     gfortran=subprocess.check_output(['gfortran', '--version'], text=True).splitlines()[0],
-                    source_commit=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip(),
-                    source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=REPO, text=True).strip()),
+                    source_commit=git_output('rev-parse', 'HEAD'),
+                    source_dirty=None if status is None else bool(status),
                     executable_sha256={name:hashlib.sha256((root/name/f'sky3d.{name}').read_bytes()).hexdigest() for name in variants},
                     library_sha256=hashlib.sha256(library.read_bytes()).hexdigest(),
                     source_sha256={str(p.relative_to(REPO)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources})

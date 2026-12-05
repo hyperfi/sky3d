@@ -45,15 +45,21 @@ actually used to build. The commands below invoke the selected toolkit's
 
 ## 2. Clone and compile
 
-Clone onto the Linux filesystem, for example under `~/src`. Run the build
-and demo commands from the repository root.
+Put the source on the Linux filesystem, for example under `~/src`, rather
+than on a Windows drive under `/mnt`. Run the build and demo commands from
+the top-level source directory.
+
+For example, unpack a zip archive of the source there:
 
 ```bash
 mkdir -p "$HOME/src"
 cd "$HOME/src"
-git clone --branch gpu-review --single-branch https://github.com/hyperfi/sky3d.git
-cd sky3d
+unzip /path/to/sky3d-gpu-review.zip
+cd sky3d-gpu-review
 ```
+
+A Git checkout works the same way. The build does not need Git; without it,
+`build.json` records no commit.
 
 ### Choose the toolkit and GPU target
 

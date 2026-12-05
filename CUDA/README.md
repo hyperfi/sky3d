@@ -182,12 +182,11 @@ the single GPU via NVIDIA's usual device visibility mapping.
 
 ## Moving to another machine
 
-Clone this branch and build locally; binaries, large
-states, `.tdd` files and compiler products are intentionally excluded:
+Copy the source, by cloning this branch or unpacking its zip archive, and
+build on the new machine. Binaries, large states, `.tdd` files and compiler
+products are intentionally excluded. From the top-level source directory:
 
 ```bash
-git clone --branch gpu-review --single-branch https://github.com/hyperfi/sky3d.git
-cd sky3d
 export CUDA_HOME=/usr/local/cuda
 python3 CUDA/build.py
 python3 CUDA/preflight.py --grid 40 40 40 --states 20
