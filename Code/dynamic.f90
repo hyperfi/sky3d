@@ -10,14 +10,16 @@
 !------------------------------------------------------------------------------
 MODULE DYNAMIC
   USE Params
-  USE Grids, ONLY: nx,ny,nz,wxyz
+  USE Grids, ONLY: nx,ny,nz,wxyz,dx,dy,dz
   USE Densities
   USE Levels
   USE Energies
   USE Moment
   USE Twobody, ONLY: twobody_analysis,istwobody,roft,roft_old
   USE Parallel
-  USE Meanfield, ONLY: skyrme, hpsi, spot, upot
+  USE Meanfield, ONLY: skyrme, hpsi, spot,upot,upload_gpu_fields,sync_gpu_fields
+  USE GPU_Runtime, ONLY: gpu_enabled,gpu_initialize,gpu_stage,gpu_pull,gpu_push,gpu_probe,gpu_finish, &
+       gpu_resident,gpu_diagnostics_enabled,gpu_download_density
   USE Trivial, ONLY: overlap
   USE Inout, ONLY: write_wavefunctions,write_densities, plot_density, &
        sp_properties,start_protocol
@@ -155,8 +157,8 @@ CONTAINS
 !!    diagnostic time, separately from the next predictor's field.
 !!
 !!  - <b> Step 6: finishing up the time step:</b> the existing external-field
-!!  time for the next predictor is restored, then the wave functions are
-!!  written onto \c wffile depending on \c mrest.
+!!  time for the next predictor is restored, then GPU fields are uploaded and
+!!  wave functions are written onto \c wffile depending on \c mrest.
 !!
 !!This ends the time loop and subroutine \c dynamichf itself.
 !--------------------------------------------------------------------------- 
@@ -222,17 +224,23 @@ CONTAINS
     !$OMP END PARALLEL DO
     IF(tmpi) CALL collect_densities
     ! calculate mean fields and external fields
+    CALL gpu_initialize(psi,wocc(globalindex),isospin(globalindex),(/dx,dy,dz/),tfft,tmpi)
     IF(text_timedep) ALLOCATE(bare_upot(nx,ny,nz,2))
     CALL skyrme
     IF(text_timedep) THEN
        bare_upot=upot
        CALL extfld(time)
     ENDIF
+    IF(gpu_enabled) CALL upload_gpu_fields
     CALL tinfo
     ! A restart must reconstruct the same next-predictor field as continuation.
     IF(text_timedep.AND.trestart) THEN
        upot=bare_upot
        CALL extfld(time+dt)
+    ENDIF
+    IF(gpu_enabled) THEN
+       CALL upload_gpu_fields
+       CALL validate_gpu_initial
     ENDIF
     !***********************************************************************
     istart=iter+1
@@ -249,6 +257,9 @@ CONTAINS
           sdens=sdens/mpi_nprocs
        ENDIF
        ! propagate to end of time step and add to densities
+       IF(gpu_enabled) THEN
+          CALL gpu_stage(mxpact/2,dt,hbc,.FALSE.,rho,tau,current,sdens,sodens)
+       ELSE
        !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(nst,ps4) SCHEDULE(STATIC) &
        !$OMP REDUCTION(+:rho,tau,current,sdens,sodens)
        DO nst=1,nstloc
@@ -258,6 +269,7 @@ CONTAINS
                ps4,rho,tau,current,sdens,sodens)  
        ENDDO
        !$OMP END PARALLEL DO
+       ENDIF
        IF(tmpi) CALL collect_densities
        ! average over time step
        rho=0.5D0*rho
@@ -268,6 +280,7 @@ CONTAINS
        ! compute mean field and add external field
        CALL skyrme  
        IF(text_timedep) CALL extfld(time+dt/2.0D0)
+       IF(gpu_enabled) CALL upload_gpu_fields
        ! Step 3: full time step
        ! reset densities
        rho=0.0D0
@@ -276,6 +289,9 @@ CONTAINS
        sdens=0.0D0
        sodens=0.0D0
        ! propagate to end of step, accumulate densities
+       IF(gpu_enabled) THEN
+          CALL gpu_stage(mxpact,dt,hbc,.TRUE.,rho,tau,current,sdens,sodens)
+       ELSE
        !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(nst,ps4) SCHEDULE(STATIC) &
        !$OMP REDUCTION(+:rho,tau,current,sdens,sodens)
        DO nst=1,nstloc
@@ -286,12 +302,16 @@ CONTAINS
           psi(:,:,:,:,nst)=ps4
        ENDDO
        !$OMP END PARALLEL DO
+       ENDIF
        ! sum up over nodes
        IF(tmpi) CALL collect_densities
        ! Step 4: eliminate center-of-mass motion if desired
        IF(mrescm/=0) THEN  
           IF(MOD(iter,mrescm)==0) THEN  
+             IF(gpu_resident) CALL gpu_download_density(rho,tau,current,sdens,sodens)
+             CALL gpu_pull(psi)
              CALL resetcm
+             CALL gpu_push(psi)
              ! Rebuild corrected densities, rather than adding them a second time.
              rho=0.0D0
              tau=0.0D0
@@ -316,6 +336,7 @@ CONTAINS
           bare_upot=upot
           CALL extfld(time)
        ENDIF
+       IF(gpu_enabled) CALL upload_gpu_fields
        CALL tinfo
        ! Step 6: finishing up
        ! Preserve the original next-predictor external time without an extra
@@ -324,11 +345,15 @@ CONTAINS
           upot=bare_upot
           CALL extfld(time+dt)
        ENDIF
+       IF(gpu_enabled) CALL upload_gpu_fields
        IF(output_due(iter,mrest)) THEN
+          CALL gpu_pull(psi)
           CALL write_wavefunctions
           IF(wflag) WRITE(*,*) ' Wrote restart file at end of  iter=',iter
        ENDIF
     END DO Timestepping
+    CALL gpu_pull(psi)
+    CALL gpu_finish
     DEALLOCATE(ps4)
     IF(ALLOCATED(bare_upot)) DEALLOCATE(bare_upot)
   END SUBROUTINE dynamichf
@@ -466,6 +491,15 @@ CONTAINS
     ALLOCATE(ps1(nx,ny,nz,2))
     ! Step 1
     printnow=output_due(iter,mprint)
+    ! CPU consumers explicitly request current arrays; otherwise densities stay resident.
+    IF(gpu_resident) THEN
+       IF(printnow.OR.output_due(iter,mplot).OR.nof==2.OR.M_val/=0.OR..NOT.gpu_diagnostics_enabled) &
+            CALL gpu_download_density(rho,tau,current,sdens,sodens)
+    ENDIF
+    IF(gpu_enabled) THEN
+       IF(printnow.OR.output_due(iter,mplot)) CALL sync_gpu_fields
+       IF(printnow.AND..NOT.gpu_diagnostics_enabled) CALL gpu_pull(psi)
+    ENDIF
     ! Step 2: twobody analysis
     IF(nof/=2) THEN  
       istwobody=.FALSE.
@@ -487,6 +521,7 @@ CONTAINS
     ENDIF
     ! Step 4: single-particle properties
     IF(printnow) THEN  
+       IF(.NOT.(gpu_enabled.AND.gpu_diagnostics_enabled)) THEN
        sp_energy=0.0D0
        sp_norm=0.0D0
        DO nst=1,nstloc
@@ -496,6 +531,7 @@ CONTAINS
           sp_norm(globalindex(nst))=&
                overlap(psi(:,:,:,:,nst),psi(:,:,:,:,nst))
        ENDDO
+       ENDIF
        CALL sp_properties
        IF(tmpi) THEN
           CALL collect_sp_properties
@@ -551,6 +587,7 @@ CONTAINS
     ! Step 8: check whether final distance is reached and it is
     ! increasing in the twobody case
     IF(istwobody.AND.roft>rsep.AND.roft>roft_old) THEN  
+       CALL gpu_pull(psi)
        CALL twobody_analysis(.TRUE.) ! do complete version
        CALL write_wavefunctions
        CALL write_densities
@@ -592,4 +629,44 @@ CONTAINS
        END FORALL
     ENDDO
   END SUBROUTINE resetcm
+
+  SUBROUTINE validate_gpu_initial
+    COMPLEX(db),ALLOCATABLE :: gh(:,:,:,:,:),ch(:,:,:,:)
+    REAL(db),ALLOCATABLE :: gd(:,:,:,:,:),cd(:,:,:,:,:)
+    REAL(db) :: hdifference,hnorm,difference,dnorm,hrel,drel,hmax,dmax
+    INTEGER :: nst,unit,status
+    CHARACTER(8) :: requested
+    CALL get_environment_variable('SKY3D_GPU_VALIDATE',requested,STATUS=status)
+    IF(TRIM(requested)/='1') RETURN
+    CALL sync_gpu_fields
+    IF(gpu_resident) CALL gpu_download_density(rho,tau,current,sdens,sodens)
+    ALLOCATE(gh(nx,ny,nz,2,nstloc),ch(nx,ny,nz,2),gd(nx,ny,nz,11,2),cd(nx,ny,nz,11,2))
+    CALL gpu_probe(gh,gd)
+    hdifference=0D0
+    hnorm=0D0
+    hmax=0D0
+    DO nst=1,nstloc
+       CALL hpsi(isospin(globalindex(nst)),esf,psi(:,:,:,:,nst),ch)
+       hdifference=hdifference+SUM(ABS(ch-gh(:,:,:,:,nst))**2)
+       hnorm=hnorm+SUM(ABS(ch)**2)
+       hmax=MAX(hmax,MAXVAL(ABS(ch-gh(:,:,:,:,nst))))
+    ENDDO
+    cd(:,:,:,1,:)=rho
+    cd(:,:,:,2,:)=tau
+    cd(:,:,:,3:5,:)=current
+    cd(:,:,:,6:8,:)=sdens
+    cd(:,:,:,9:11,:)=sodens
+    difference=SUM((cd-gd)**2)
+    dnorm=SUM(cd**2)
+    dmax=MAXVAL(ABS(cd-gd))
+    hrel=SQRT(hdifference/MAX(hnorm,TINY(1D0)))
+    drel=SQRT(difference/MAX(dnorm,TINY(1D0)))
+    WRITE(*,'(A,4ES14.6)') 'GPU primitive validation (hpsi L2/max, density L2/max): ',hrel,hmax,drel,dmax
+    OPEN(NEWUNIT=unit,FILE='gpu_validation.csv',STATUS='replace')
+    WRITE(unit,'(A)') 'hpsi_relative_l2,hpsi_max_abs,density_relative_l2,density_max_abs'
+    WRITE(unit,'(ES24.16,3(A,ES24.16))') hrel,',',hmax,',',drel,',',dmax
+    CLOSE(unit)
+    IF(hrel>1D-11.OR.drel>1D-11.OR.dmax>1D-11) ERROR STOP 'GPU primitive validation failed'
+    DEALLOCATE(gh,ch,gd,cd)
+  END SUBROUTINE validate_gpu_initial
 END MODULE DYNAMIC
