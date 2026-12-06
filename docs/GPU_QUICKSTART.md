@@ -2,8 +2,8 @@
 
 This guide builds Sky3D for one NVIDIA GPU on Linux or WSL2. The
 [oxygen-16 demo](../Test/GPU/README.md) runs from the supplied inputs after
-the build. The GPU backend uses FP64 CUDA C++/cuFFT with
-GNU Fortran; no NVIDIA Fortran compiler is needed. Multi-GPU, GPU MPI and
+the build. The GPU backend uses FP64 CUDA C++ with cuFFT and cuBLAS,
+and GNU Fortran; no NVIDIA Fortran compiler is needed. Multi-GPU, GPU MPI and
 out-of-core execution are not implemented.
 
 ## 1. Set up the host
@@ -96,8 +96,8 @@ run on. See [device selection](../CUDA/README.md#run-and-check-vram) for
 
 ### Ubuntu 22.04 distro toolkit with an RTX A2000
 
-Ubuntu 22.04 packages CUDA 11.5 with `/usr/bin/nvcc` and cuFFT in the system
-library directories. The toolkit is in Ubuntu's Multiverse repository.
+Ubuntu 22.04 packages CUDA 11.5 with `/usr/bin/nvcc`, cuFFT and cuBLAS in the
+system library directories. The toolkit is in Ubuntu's Multiverse repository.
 The RTX A2000 has compute capability 8.6, so select
 `sm_86` explicitly. [Ubuntu toolkit package](https://packages.ubuntu.com/jammy/nvidia-cuda-toolkit),
 [NVIDIA compute capability table](https://developer.nvidia.com/cuda/gpus)
@@ -130,7 +130,7 @@ python3 CUDA/build.py --arch sm_86 \
 
 Select the directory for an installed toolkit whose compiler supports the GPU
 target and a C++17 host compiler on your Linux distribution. Install the
-toolkit's CUDA runtime and cuFFT development files. Check the corresponding
+toolkit's CUDA runtime, cuFFT and cuBLAS development files. Check the corresponding
 toolkit release notes for driver compatibility and the installation guide for
 host compiler support. This example uses CUDA 12.2 and an RTX A2000.
 [NVIDIA CUDA 12.2 release notes](https://docs.nvidia.com/cuda/archive/12.2.0/cuda-toolkit-release-notes/index.html),
@@ -204,7 +204,7 @@ cover the VRAM preflight and every Fourier derivative path:
 
 ```bash
 python3 -m unittest discover -s CUDA/tests -v
-nvcc -O3 -std=c++17 -arch=native CUDA/tests/derivative_kernels.cu -lcufft -o /tmp/derivative_kernels
+nvcc -O3 -std=c++17 -arch=native CUDA/tests/derivative_kernels.cu -lcufft -lcublas -o /tmp/derivative_kernels
 /tmp/derivative_kernels
 ```
 
@@ -239,7 +239,7 @@ separately for each calculation.
 | Symptom | What to check |
 | --- | --- |
 | `nvcc` missing | Try `command -v nvcc` and `ls -d /usr/local/cuda*`. Set `CUDA_HOME` to the toolkit root containing `bin/nvcc`. |
-| `libcufft.so` missing | Install the cuFFT development files for the selected toolkit. |
+| `libcufft.so` or `libcublas.so` missing | Install the cuFFT and cuBLAS development files for the selected toolkit. |
 | Unsupported GPU architecture | Check the selected compiler's `--list-gpu-code` and use an explicit `--arch` supported by your toolkit and GPU. |
 | CUDA 11.5 parameter-pack error in `std_function.h` | Install `g++-10` if missing, then rebuild with `--host-compiler /usr/bin/g++-10` as shown above. |
 | Missing FFTW/LAPACK/OpenBLAS | Install the development packages above; inspect the variant's `build.log`. |

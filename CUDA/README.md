@@ -5,20 +5,26 @@ Start with the [GPU build guide](../docs/GPU_QUICKSTART.md), then run the
 with a CPU reference run.
 
 This branch retains Sky3D's Fortran input and output and calls an FP64 CUDA
-C++/cuFFT backend through a C ABI. The GPU computes Hamiltonians, Fourier
-derivatives, predictor/corrector propagation, all five densities, Skyrme fields,
-isolated or periodic Coulomb, and single-particle diagnostic reductions.
+C++ backend, using cuFFT and cuBLAS, through a C ABI. The GPU computes
+Hamiltonians, Fourier derivatives, predictor/corrector propagation, all five
+densities, Skyrme fields, isolated or periodic Coulomb, and single-particle
+diagnostic reductions.
 Densities and fields stay resident through dynamic steps, with explicit CPU
 synchronization for output, external fields and center-of-mass corrections.
 
-The static solver also uses GPU Hamiltonians, damped gradients, densities and
-fields. Pairing, ordered Gram-Schmidt, basis overlaps, small LAPACK
-diagonalizations, integrated energy output and file I/O retain the CPU paths.
-M=0 geometry/multipoles use GPU reductions; other projections explicitly use
-the native CPU diagnostic formulas. Static CPU-field fallback also retains
-CPU moments, so they use the same relaxed density as the CPU solver.
-These retained CPU components are part of
-the measured complete jobs. Multi-GPU/MPI and out-of-core execution are deferred.
+The static solver keeps the orbitals on the GPU through its iterations. The
+GPU computes Hamiltonians, damped gradients, densities and fields, and uses
+cuBLAS for the Hamiltonian matrix, the orbital rotation after each
+diagonalization, and Gram-Schmidt orthonormalization. Gram-Schmidt runs as a
+Cholesky QR, which in exact arithmetic gives the same orthonormal orbitals as
+the CPU loop in state order. The small LAPACK eigenvalue problems and
+Cholesky factors, pairing, integrated energy output and file I/O retain the
+CPU paths. The orbitals are copied to the host for pairing, checkpoints and
+CPU diagnostics. M=0 geometry/multipoles use GPU reductions; other
+projections explicitly use the native CPU diagnostic formulas. Static
+CPU-field fallback also retains CPU moments, so they use the same relaxed
+density as the CPU solver. These retained CPU components are part of the
+measured complete jobs. Multi-GPU/MPI and out-of-core execution are deferred.
 
 The CPU control fixes are described in [CPU_FIXES.md](../docs/CPU_FIXES.md).
 
@@ -70,13 +76,45 @@ A 40³/0.6 fm 20Ne benchmark of 200 steps took 19.80 s on the GPU and 63.13 s
 on the best parallel CPU setting (3.19×), as medians of three complete jobs.
 That measurement predates the two changes above.
 
+### Static iterations
+
+Each time below is one complete static job of 100 iterations from the
+harmonic-oscillator start, the same cap used to prepare the starting states
+above, including startup and the final checkpoint. Diagonalization runs from
+iteration 21. Tin uses VDI pairing; oxygen and lead have none. The thread
+settings are those of the dynamic table.
+
+| Nucleus | Grid | States | CPU (s) | GPU before (s) | GPU now (s) | Gain | CPU/GPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Oxygen-16 | 40³ | 16 | 14.52 | 7.61 | 5.61 | 1.36× | 2.59× |
+| Tin-120 | 24³ | 170 | 37.31 | 38.43 | 11.94 | 3.22× | 3.12× |
+| Lead-208 | 24³ | 208 | 53.76 | 56.89 | 9.38 | 6.07× | 5.73× |
+| Tin-120 | 40³ | 170 | 242.53 | 209.27 | 46.50 | 4.50× | 5.22× |
+| Lead-208 | 40³ | 208 | 351.50 | 311.46 | 44.64 | 6.98× | 7.87× |
+
+"GPU before" ran the Hamiltonian matrix overlaps, the orbital rotation after
+each diagonalization and Gram-Schmidt as CPU loops over pairs of states,
+copying the orbitals between host and device several times per iteration.
+These took about 85% of the GPU job for tin-120 on 40³. "GPU now" keeps the
+orbitals on the device and runs these steps as cuBLAS matrix products. Tin's
+pairing still reads the orbitals on the host, which costs one device-to-host
+copy per iteration.
+
+The GPU and CPU results agreed in every case: single-particle energies within
+2 × 10⁻¹² MeV, printed convergence histories exactly (apart from the γ angle
+of spherical oxygen-16), and occupation-weighted density matrices within
+5 × 10⁻⁸ relative. Individual orbitals within a degenerate level are not
+unique, and the earlier GPU build and the CPU already differ in that choice.
+The GPU orbitals were orthonormal within 6 × 10⁻¹⁴. Oxygen-16 in `Test/Static`
+still converges at iteration 369 with the same energy.
+
 Speed depends on the case and the hardware, and memory fit alone cannot
 predict it. Benchmark the complete job against a parallel CPU run before
 choosing the GPU for a new case.
 
 ## Build in WSL or Linux
 
-The build requires a compatible NVIDIA GPU driver, CUDA toolkit with cuFFT,
+The build requires a compatible NVIDIA GPU driver, CUDA toolkit with cuFFT and cuBLAS,
 g++/gfortran, make, FFTW3, LAPACK/OpenBLAS, and Python 3. The release
 validators use Python 3.11+ and NumPy. See the
 [GPU build guide](../docs/GPU_QUICKSTART.md#2-clone-and-compile) for toolkit
@@ -85,7 +123,7 @@ selection and build commands.
 `CUDA_HOME` selects the toolkit root, such as `/usr` for Ubuntu's distro
 toolkit or `/usr/local/cuda-12.2` for a versioned installation. When unset,
 the builder checks `/usr/local/cuda/bin/nvcc` and then `PATH`. It links cuFFT
-from the selected toolkit's library layout. Use `--host-compiler PATH` to
+and cuBLAS from the selected toolkit's library layout. Use `--host-compiler PATH` to
 select nvcc's C++ host compiler for one build, for example
 `--host-compiler /usr/bin/g++-10` for the CUDA 11.5 workaround.
 
@@ -137,9 +175,10 @@ workspace**, queried without allocating transform arrays. It includes the static
 plan and block reductions. It accounts for
 all propagated states, including unoccupied orbitals; mass number alone is
 not a sufficient memory estimate. For G grid cells and S states the arrays
-require `G*(288*S + 1304) + 52*S + 16*(nx+ny+nz) + ceil(G/256)*max(10*S,38)*8` bytes,
-plus cuFFT workspace. The per-axis Fourier factors account for the
-`16*(nx+ny+nz)` term. The CUDA
+require `G*(288*S + 1304) + 52*S + 32*S^2 + 16*(nx+ny+nz) + ceil(G/256)*max(10*S,38)*8`
+bytes, plus cuFFT workspace. The `32*S^2` term holds the static solver's two
+state-by-state matrices; cuBLAS also allocates a small workspace of its own.
+The per-axis Fourier factors account for the `16*(nx+ny+nz)` term. The CUDA
 context, plans, graph metadata and other applications also consume memory;
 the safety reserve is therefore necessary. Host RAM is needed independently
 for Sky3D's normal arrays and CPU work buffers.
@@ -178,7 +217,7 @@ the VRAM preflight and every Fourier derivative path:
 
 ```bash
 python3 -m unittest discover -s CUDA/tests -v
-nvcc -O3 -std=c++17 -arch=native CUDA/tests/derivative_kernels.cu -lcufft -o /tmp/derivative_kernels
+nvcc -O3 -std=c++17 -arch=native CUDA/tests/derivative_kernels.cu -lcufft -lcublas -o /tmp/derivative_kernels
 /tmp/derivative_kernels
 ```
 

@@ -1,9 +1,11 @@
 // Single-process FP64 TDHF propagation/density backend. No managed-memory spill.
 #include <cuda_runtime.h>
 #include <cufft.h>
+#include <cublas_v2.h>
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +21,7 @@ using Z=cufftDoubleComplex;
 static constexpr double PI=3.14159265358979;
 #define CUDA(x) do {auto e=(x);if(e!=cudaSuccess) throw std::runtime_error(std::string(#x)+": "+cudaGetErrorString(e));} while(0)
 #define FFT(x) do {auto e=(x);if(e!=CUFFT_SUCCESS) throw std::runtime_error(std::string(#x)+": cuFFT error "+std::to_string(e));} while(0)
+#define BLAS(x) do {auto e=(x);if(e!=CUBLAS_STATUS_SUCCESS) throw std::runtime_error(std::string(#x)+": cuBLAS error "+std::to_string(int(e)));} while(0)
 __host__ __device__ inline Z operator+(Z a,Z b){return {a.x+b.x,a.y+b.y};}
 __host__ __device__ inline Z operator-(Z a,Z b){return {a.x-b.x,a.y-b.y};}
 __host__ __device__ inline Z operator*(Z a,Z b){return {a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x};}
@@ -674,8 +677,10 @@ struct PlanSet{
   size_t reduction_bytes()const{return size_t((g+255)/256)*std::max(10*states,38)*8;}
   size_t spectral_factor_bytes()const{return (size_t(nx)+ny+nz)*sizeof(SpectralFactors);}
   bool cache_stage_derivatives()const{return nx==24&&ny==24&&nz==24;}
+  // Two state-by-state matrices for the static overlap, rotation and Cholesky factor.
+  size_t matrix_bytes()const{return size_t(states)*states*sizeof(Z);}
   uint64_t required()const{return uint64_t(count)*sizeof(Z)*9+uint64_t(g)*1304+uint64_t(states)*52+
-    spectral_factor_bytes()+reduction_bytes()+workspace;}
+    2*matrix_bytes()+spectral_factor_bytes()+reduction_bytes()+workspace;}
 };
 struct DeviceMemory{
   std::vector<void*> pointers;
@@ -685,6 +690,11 @@ struct StreamOwner{
   cudaStream_t value;
   StreamOwner(){CUDA(cudaStreamCreateWithFlags(&value,cudaStreamNonBlocking));}
   ~StreamOwner(){cudaStreamDestroy(value);}
+};
+struct BlasOwner{
+  cublasHandle_t value=nullptr;
+  BlasOwner(){BLAS(cublasCreate(&value));}
+  ~BlasOwner(){if(value)cublasDestroy(value);}
 };
 using GraphKey=std::tuple<int,double,uintptr_t,int>;
 struct GraphCache{
@@ -696,6 +706,11 @@ struct State:PlanSet{
   StreamOwner execution;
   cudaStream_t stream=execution.value;
   GraphCache graphs;
+  BlasOwner blas_owner;
+  cublasHandle_t blas=blas_owner.value;
+  Z *matrix,*factor;
+  // Each isospin's first state and state count; static linear algebra needs both contiguous.
+  std::vector<std::pair<int,int>> isospin_blocks;bool blocks_valid=true;
   Z *psi,*result,*term,*h,*d1,*d2,*coupled,*frequency,*second;
   Z* stage_first[3]={},*stage_second[3]={};
   enum class DerivativeCache { none, populate, reuse };
@@ -762,6 +777,15 @@ struct State:PlanSet{
     alloc(wc,size_t(g)*8);alloc(coulwork,size_t(g)*8*sizeof(Z));alloc(coulkernel,size_t(g)*8*sizeof(Z));
     alloc(old_den,size_t(g)*22*8);alloc(statistics,size_t(states)*4*8);alloc(old_energy,size_t(states)*8);
     alloc(reduction,reduction_bytes());
+    alloc(matrix,matrix_bytes());alloc(factor,matrix_bytes());
+    BLAS(cublasSetStream(blas,stream));
+    for(int q=1;q<=2;q++){
+      int first=-1,last=-1;
+      for(int k=0;k<states;k++)if(isospin[k]==q){if(first<0)first=k;last=k;}
+      if(first<0)continue;
+      for(int k=first;k<=last;k++)if(isospin[k]!=q)blocks_valid=false;
+      isospin_blocks.push_back({first,last-first+1});
+    }
     work=nullptr;if(workspace)alloc(work,workspace);
     for(auto plan:plans){FFT(cufftSetWorkArea(plan,work));FFT(cufftSetStream(plan,stream));}
     for(auto plan:realplans){FFT(cufftSetWorkArea(plan,work));FFT(cufftSetStream(plan,stream));}
@@ -804,7 +828,8 @@ struct State:PlanSet{
                    double* spe,double* fluct1,double* fluct2,double* norms,double* delta,Z* output){
     size_t bytes=size_t(count)*sizeof(Z);
     stage_derivatives_valid=false;
-    CUDA(cudaMemcpyAsync(psi,input,bytes,cudaMemcpyHostToDevice,stream));
+    // A null input or output keeps the orbitals resident on the device.
+    if(input)CUDA(cudaMemcpyAsync(psi,input,bytes,cudaMemcpyHostToDevice,stream));
     CUDA(cudaMemcpyAsync(old_energy,energies,size_t(states)*8,cudaMemcpyHostToDevice,stream));
     hpsi(psi);
     static_shift<<<blocks(),256,0,stream>>>(psi,h,term,count,g,old_energy);
@@ -829,7 +854,69 @@ struct State:PlanSet{
     }
     static_update<<<blocks(),256,0,stream>>>(psi,result,term,statistics,count,g,x0,e0>0);
     CUDA(cudaGetLastError());CUDA(cudaStreamSynchronize(stream));
-    CUDA(cudaMemcpy(output,psi,bytes,cudaMemcpyDeviceToHost));density_current=false;
+    if(output)CUDA(cudaMemcpy(output,psi,bytes,cudaMemcpyDeviceToHost));density_current=false;
+  }
+  void require_blocks()const{
+    if(!blocks_valid)throw std::runtime_error("Static linear algebra requires each isospin's states to be contiguous");
+  }
+  double volume()const{return spacing[0]*spacing[1]*spacing[2];}
+  // output(i,j)=<psi_i|h|psi_j> within each isospin; entries across isospins are zero.
+  void static_hmatrix(Z* output){
+    require_blocks();stage_derivatives_valid=false;
+    hpsi(psi);
+    CUDA(cudaMemsetAsync(matrix,0,matrix_bytes(),stream));
+    const Z alpha{volume(),0},zero{0,0};const int n=2*g;
+    for(auto [first,size]:isospin_blocks)
+      BLAS(cublasZgemm(blas,CUBLAS_OP_C,CUBLAS_OP_N,size,size,n,&alpha,psi+size_t(first)*n,n,
+                       h+size_t(first)*n,n,&zero,matrix+first+size_t(first)*states,states));
+    CUDA(cudaMemcpyAsync(output,matrix,matrix_bytes(),cudaMemcpyDeviceToHost,stream));
+    CUDA(cudaStreamSynchronize(stream));
+  }
+  // psi <- psi*U within each isospin, for the block-diagonal state-by-state U.
+  void static_rotate(const Z* unitary){
+    require_blocks();
+    CUDA(cudaMemcpyAsync(matrix,unitary,matrix_bytes(),cudaMemcpyHostToDevice,stream));
+    const Z one{1,0},zero{0,0};const int n=2*g;
+    for(auto [first,size]:isospin_blocks){
+      const size_t offset=size_t(first)*n;
+      BLAS(cublasZgemm(blas,CUBLAS_OP_N,CUBLAS_OP_N,n,size,size,&one,psi+offset,n,
+                       matrix+first+size_t(first)*states,states,&zero,result+offset,n));
+      CUDA(cudaMemcpyAsync(psi+offset,result+offset,size_t(size)*n*sizeof(Z),cudaMemcpyDeviceToDevice,stream));
+    }
+    CUDA(cudaStreamSynchronize(stream));density_current=false;stage_derivatives_valid=false;
+  }
+  // Gram-Schmidt in state order, computed as a Cholesky QR: S=Psi^H Psi=L L^H and
+  // Psi <- Psi L^-H. In exact arithmetic this equals the CPU loop. norms receives
+  // each state's squared norm after projection, which the CPU loop stores in sp_norm.
+  // Like that loop, an isospin with one state is left unchanged.
+  void static_orthonormalize(double* norms){
+    require_blocks();
+    const Z alpha{volume(),0},zero{0,0},one{1,0};const int n=2*g;
+    for(auto [first,size]:isospin_blocks){
+      if(size<2)continue;
+      Z* block=psi+size_t(first)*n;
+      BLAS(cublasZgemm(blas,CUBLAS_OP_C,CUBLAS_OP_N,size,size,n,&alpha,block,n,block,n,&zero,matrix,size));
+      std::vector<std::complex<double>> s(size_t(size)*size),l(size_t(size)*size);
+      CUDA(cudaMemcpyAsync(s.data(),matrix,s.size()*sizeof(Z),cudaMemcpyDeviceToHost,stream));
+      CUDA(cudaStreamSynchronize(stream));
+      for(int j=0;j<size;j++){
+        double d=s[j+size_t(j)*size].real();
+        for(int k=0;k<j;k++)d-=std::norm(l[j+size_t(k)*size]);
+        if(!std::isfinite(d)||d<=0)throw std::runtime_error("Gram-Schmidt found linearly dependent static orbitals");
+        const double diagonal=std::sqrt(d);
+        l[j+size_t(j)*size]=diagonal;norms[first+j]=d;
+        for(int i=j+1;i<size;i++){
+          std::complex<double> v=s[i+size_t(j)*size];
+          for(int k=0;k<j;k++)v-=l[i+size_t(k)*size]*std::conj(l[j+size_t(k)*size]);
+          l[i+size_t(j)*size]=v/diagonal;
+        }
+      }
+      CUDA(cudaMemcpyAsync(factor,l.data(),l.size()*sizeof(Z),cudaMemcpyHostToDevice,stream));
+      BLAS(cublasZtrsm(blas,CUBLAS_SIDE_RIGHT,CUBLAS_FILL_MODE_LOWER,CUBLAS_OP_C,CUBLAS_DIAG_NON_UNIT,
+                       n,size,&one,factor,size,block,n));
+      CUDA(cudaStreamSynchronize(stream));
+    }
+    density_current=false;stage_derivatives_valid=false;
   }
   void real_derivative(const double* src,int channels,int component,int axis,int order,
                        double* dst,int outchannels,int outcomponent,double factor=1,bool add=false){
@@ -1143,7 +1230,8 @@ extern "C" void sky_gpu_density_pull(void* pointer,double* density){
 extern "C" void sky_gpu_density_refresh(void* pointer,const Z* psi,const double* weights,double* density){
   try{State& p=*(State*)pointer;
     p.stage_derivatives_valid=false;
-    CUDA(cudaMemcpyAsync(p.psi,psi,size_t(p.count)*sizeof(Z),cudaMemcpyHostToDevice,p.stream));
+    // A null psi uses the resident device orbitals.
+    if(psi)CUDA(cudaMemcpyAsync(p.psi,psi,size_t(p.count)*sizeof(Z),cudaMemcpyHostToDevice,p.stream));
     CUDA(cudaMemcpyAsync(p.weights,weights,size_t(p.states)*8,cudaMemcpyHostToDevice,p.stream));
     p.densities(p.psi);CUDA(cudaStreamSynchronize(p.stream));
     CUDA(cudaMemcpy(density,p.den,size_t(p.g)*22*8,cudaMemcpyDeviceToHost));p.density_current=true;
@@ -1170,6 +1258,15 @@ extern "C" void sky_gpu_static_step(void* pointer,const Z* input,const double* e
   double* spe,double* fluct1,double* fluct2,double* norms,double* delta,Z* output){
   try{((State*)pointer)->static_step(input,energies,e0,h2m,x0,spe,fluct1,fluct2,norms,delta,output);}
   catch(const std::exception& e){failure(e);}
+}
+extern "C" void sky_gpu_static_hmatrix(void* pointer,Z* output){
+  try{((State*)pointer)->static_hmatrix(output);}catch(const std::exception& e){failure(e);}
+}
+extern "C" void sky_gpu_static_rotate(void* pointer,const Z* unitary){
+  try{((State*)pointer)->static_rotate(unitary);}catch(const std::exception& e){failure(e);}
+}
+extern "C" void sky_gpu_orthonormalize(void* pointer,double* norms){
+  try{((State*)pointer)->static_orthonormalize(norms);}catch(const std::exception& e){failure(e);}
 }
 extern "C" void sky_gpu_hamiltonian(void* pointer,const Z* input,Z* output){
   try{State& p=*(State*)pointer;p.stage_derivatives_valid=false;

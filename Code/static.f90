@@ -14,7 +14,8 @@ MODULE Static
   USE Parallel, ONLY: tmpi
   USE Forces, ONLY: h2ma
   USE GPU_Runtime, ONLY: gpu_enabled,gpu_initialize,gpu_rebuild_density, &
-       gpu_static_step,gpu_hamiltonian,gpu_finish
+       gpu_static_step,gpu_finish,gpu_pull,gpu_psi_resident, &
+       gpu_static_hmatrix,gpu_static_rotate,gpu_orthonormalize
   USE Levels
   USE Grids
   USE Moment
@@ -50,6 +51,8 @@ MODULE Static
   !!in the damped gradient iteration.
   REAL(db) :: x0dmpmin=0.2d0   !< corresponds to minimal value of \f$ x_0 \f$ appearing 
   !!in the damped gradient iteration, if tvaryx_0 is set to <tt>.TRUE.</tt>.
+  COMPLEX(db),ALLOCATABLE :: unitaries(:,:) !< block-diagonal eigenvectors
+  !!of both isospins, applied to the device orbitals in one GPU rotation.
 CONTAINS
 !---------------------------------------------------------------------------  
 ! DESCRIPTION: getin_static
@@ -240,6 +243,13 @@ CONTAINS
        CALL schmid
     END IF
     CALL gpu_initialize(psi,wocc,isospin,(/dx,dy,dz/),tfft,tmpi)
+    ! On the GPU the device orbitals stay current through the iterations;
+    ! psi on the host is refreshed only where host code reads it.
+    gpu_psi_resident=gpu_enabled
+    IF(tdiag.AND.gpu_enabled) THEN
+       ALLOCATE(unitaries(nstmax,nstmax))
+       unitaries=0.0D0
+    ENDIF
     ! Step 2: calculate densities and mean field
     rho=0.0D0
     tau=0.0D0
@@ -275,8 +285,7 @@ CONTAINS
     !$OMP END PARALLEL DO
     ENDIF
     ! pairing and orthogonalization
-    IF(ipair/=0) CALL pair
-    CALL schmid
+    CALL pair_and_orthonormalize
     ! produce and print detailed information
     CALL sp_properties
     CALL sinfo
@@ -313,10 +322,10 @@ CONTAINS
              CALL diagstep(iq,npsi(iq)-npmin(iq)+1)
           ENDDO
           !$OMP END PARALLEL DO
+          IF(gpu_psi_resident) CALL gpu_static_rotate(unitaries)
        ENDIF
        ! Step 7: do pairing and orthogonalization
-       IF(ipair/=0) CALL pair
-       CALL schmid
+       CALL pair_and_orthonormalize
        ! Step 8: get new densities and fields with relaxation
        IF(taddnew) THEN
           upot=rho
@@ -354,10 +363,12 @@ CONTAINS
        ! Step 9: check for convergence, saving wave functions
        IF(sumflu/nstmax<serr.AND.iter>1) THEN
           converged=.TRUE.
+          IF(gpu_psi_resident) CALL gpu_pull(psi)
           CALL write_wavefunctions
           EXIT Iteration  
        END IF
        IF(output_due(iter,mrest)) THEN
+          IF(gpu_psi_resident) CALL gpu_pull(psi)
           CALL write_wavefunctions
        ENDIF
        ! Step 10: update step size for the next iteration
@@ -374,6 +385,7 @@ CONTAINS
           ehfprev=ehf
        END IF
     END DO Iteration
+    IF(gpu_psi_resident) CALL gpu_pull(psi)
     IF(wflag) THEN
        IF(converged) THEN
           WRITE(*,'(A,I0,A)') ' Static convergence criterion met at iteration ',iter,'.'
@@ -386,8 +398,21 @@ CONTAINS
             ', h*h=',SUM(wocc*sp_efluct2)/nstmax,', serr=',serr
     ENDIF
     IF(tdiag) DEALLOCATE(hmatr)
+    IF(ALLOCATED(unitaries)) DEALLOCATE(unitaries)
     CALL gpu_finish
   END SUBROUTINE statichf
+  ! Pairing reads psi on the host, between the diagonalization and Gram-Schmidt.
+  SUBROUTINE pair_and_orthonormalize
+    IF(ipair/=0) THEN
+       IF(gpu_psi_resident) CALL gpu_pull(psi)
+       CALL pair
+    ENDIF
+    IF(gpu_psi_resident) THEN
+       CALL gpu_orthonormalize(sp_norm)
+    ELSE
+       CALL schmid
+    ENDIF
+  END SUBROUTINE pair_and_orthonormalize
 !---------------------------------------------------------------------------  
 ! DESCRIPTION: grstep
 !> @brief
@@ -510,19 +535,9 @@ CONTAINS
     USE Trivial, ONLY: overlap
     INTEGER :: nst,nst2
     COMPLEX(db) :: hp(nx,ny,nz,2)
-    COMPLEX(db),ALLOCATABLE :: allhp(:,:,:,:,:)
-    IF(gpu_enabled) THEN
-       ALLOCATE(allhp(nx,ny,nz,2,nstmax))
+    IF(gpu_psi_resident) THEN
        CALL upload_gpu_fields
-       CALL gpu_hamiltonian(psi,allhp)
-       !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(nst,nst2) SCHEDULE(STATIC)
-       DO nst=1,nstmax
-          DO nst2=1,nstmax
-             IF(isospin(nst2)==isospin(nst)) &
-                  hmatr(nst2,nst)=overlap(psi(:,:,:,:,nst2),allhp(:,:,:,:,nst))
-          ENDDO
-       ENDDO
-       !$OMP END PARALLEL DO
+       CALL gpu_static_hmatrix(hmatr)
        RETURN
     ENDIF
     !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(nst,nst2,hp) SCHEDULE(STATIC)
@@ -602,6 +617,11 @@ CONTAINS
     CALL ZHEEVD('V','L',nlin,unitary,nlin,eigen, &
          cwork,nlin*nlin*2,rwork,2*nlin*nlin+5*nlin+1, &
          iwork,5*nlin+3,infoconv)
+    IF(gpu_psi_resident) THEN
+       ! statichf rotates both isospins on the GPU after this parallel loop.
+       unitaries(npmin(iq):npsi(iq),npmin(iq):npsi(iq))=unitary
+       RETURN
+    ENDIF
     !  Step 2: transform states, replace original ones
     IF(tlarge) THEN
        OPEN(scratch,status='scratch',form='unformatted')

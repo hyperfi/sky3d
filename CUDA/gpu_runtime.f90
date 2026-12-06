@@ -8,9 +8,13 @@ MODULE GPU_Runtime
   PUBLIC :: gpu_fields_enabled,gpu_skyrme,gpu_coulomb_config,gpu_coulomb_pull
   PUBLIC :: gpu_resident,gpu_diagnostics_enabled,gpu_fields_pull,gpu_download_density,gpu_rebuild_density
   PUBLIC :: gpu_properties,gpu_moments_first,gpu_moments_second,gpu_static_step,gpu_hamiltonian
+  PUBLIC :: gpu_psi_resident,gpu_static_hmatrix,gpu_static_rotate,gpu_orthonormalize
   LOGICAL :: gpu_resident=.FALSE.,gpu_diagnostics_enabled=.TRUE.
   LOGICAL :: gpu_enabled=.FALSE.
   LOGICAL :: gpu_fields_enabled=.TRUE.
+  ! True while the device holds the current orbitals and psi on the host may be stale;
+  ! call gpu_pull before reading psi on the host.
+  LOGICAL :: gpu_psi_resident=.FALSE.
   TYPE(C_PTR) :: handle=C_NULL_PTR
   REAL(db),ALLOCATABLE,TARGET :: density(:,:,:,:,:)
   INTERFACE
@@ -93,6 +97,18 @@ MODULE GPU_Runtime
       IMPORT
       TYPE(C_PTR),VALUE :: p,ps,old,spe,f1,f2,norm,delta,out
       REAL(C_DOUBLE),VALUE :: e0,h2m,x0
+    END SUBROUTINE
+    SUBROUTINE c_static_hmatrix(p,h) BIND(C,NAME='sky_gpu_static_hmatrix')
+      IMPORT
+      TYPE(C_PTR),VALUE :: p,h
+    END SUBROUTINE
+    SUBROUTINE c_static_rotate(p,u) BIND(C,NAME='sky_gpu_static_rotate')
+      IMPORT
+      TYPE(C_PTR),VALUE :: p,u
+    END SUBROUTINE
+    SUBROUTINE c_orthonormalize(p,norm) BIND(C,NAME='sky_gpu_orthonormalize')
+      IMPORT
+      TYPE(C_PTR),VALUE :: p,norm
     END SUBROUTINE
   END INTERFACE
 CONTAINS
@@ -210,7 +226,11 @@ CONTAINS
     COMPLEX(db),CONTIGUOUS,TARGET,INTENT(IN) :: ps(:,:,:,:,:)
     REAL(db),CONTIGUOUS,TARGET,INTENT(IN) :: weights(:)
     REAL(db),INTENT(OUT) :: r(:,:,:,:),t(:,:,:,:),c(:,:,:,:,:),s(:,:,:,:,:),j(:,:,:,:,:)
-    CALL c_density_refresh(handle,C_LOC(ps),C_LOC(weights),C_LOC(density))
+    IF(gpu_psi_resident) THEN
+      CALL c_density_refresh(handle,C_NULL_PTR,C_LOC(weights),C_LOC(density))
+    ELSE
+      CALL c_density_refresh(handle,C_LOC(ps),C_LOC(weights),C_LOC(density))
+    ENDIF
     CALL assign_density(r,t,c,s,j)
   END SUBROUTINE
   SUBROUTINE gpu_properties(cm,h2m,orbital,spin,kin,parity,energy,norm)
@@ -242,8 +262,26 @@ CONTAINS
     REAL(db),CONTIGUOUS,TARGET,INTENT(OUT) :: f1(:),f2(:),norm(:),delta(:)
     REAL(db),ALLOCATABLE,TARGET :: old(:)
     old=spe
-    CALL c_static_step(handle,C_LOC(ps),C_LOC(old),e0,h2m,x0,C_LOC(spe), &
-         C_LOC(f1),C_LOC(f2),C_LOC(norm),C_LOC(delta),C_LOC(ps))
+    IF(gpu_psi_resident) THEN
+      CALL c_static_step(handle,C_NULL_PTR,C_LOC(old),e0,h2m,x0,C_LOC(spe), &
+           C_LOC(f1),C_LOC(f2),C_LOC(norm),C_LOC(delta),C_NULL_PTR)
+    ELSE
+      CALL c_static_step(handle,C_LOC(ps),C_LOC(old),e0,h2m,x0,C_LOC(spe), &
+           C_LOC(f1),C_LOC(f2),C_LOC(norm),C_LOC(delta),C_LOC(ps))
+    ENDIF
+  END SUBROUTINE
+  ! These three act on the resident device orbitals, one block per isospin.
+  SUBROUTINE gpu_static_hmatrix(h)
+    COMPLEX(db),CONTIGUOUS,TARGET,INTENT(OUT) :: h(:,:)
+    CALL c_static_hmatrix(handle,C_LOC(h))
+  END SUBROUTINE
+  SUBROUTINE gpu_static_rotate(u)
+    COMPLEX(db),CONTIGUOUS,TARGET,INTENT(IN) :: u(:,:)
+    CALL c_static_rotate(handle,C_LOC(u))
+  END SUBROUTINE
+  SUBROUTINE gpu_orthonormalize(norm)
+    REAL(db),CONTIGUOUS,TARGET,INTENT(INOUT) :: norm(:)
+    CALL c_orthonormalize(handle,C_LOC(norm))
   END SUBROUTINE
   SUBROUTINE gpu_hamiltonian(ps,h)
     COMPLEX(db),CONTIGUOUS,TARGET,INTENT(IN) :: ps(:,:,:,:,:)
@@ -255,6 +293,7 @@ CONTAINS
     handle=C_NULL_PTR
     gpu_enabled=.FALSE.
     gpu_resident=.FALSE.
+    gpu_psi_resident=.FALSE.
     IF(ALLOCATED(density)) DEALLOCATE(density)
   END SUBROUTINE
 END MODULE

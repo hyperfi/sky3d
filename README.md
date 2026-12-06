@@ -6,7 +6,8 @@ Build Sky3D using the [GPU build guide](docs/GPU_QUICKSTART.md), then run the
 **[oxygen-16 GPU demo](Test/GPU/README.md)**. The supplied inputs prepare a
 ground-state checkpoint and use it for a short quadrupole TDHF run.
 
-The backend uses GNU Fortran plus CUDA C++/cuFFT; NVIDIA Fortran is not required.
+The backend uses GNU Fortran plus CUDA C++ with cuFFT and cuBLAS; NVIDIA Fortran
+is not required.
 Use Linux or WSL2 with a compatible NVIDIA GPU and toolkit. See the
 [detailed GPU guide](CUDA/README.md) for options, VRAM checks and measured
 timings, and [CPU_FIXES.md](docs/CPU_FIXES.md) for changes to the CPU path.

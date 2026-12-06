@@ -5,6 +5,7 @@ MODULE GPU_Runtime
   LOGICAL :: gpu_resident=.FALSE.,gpu_diagnostics_enabled=.FALSE.
   LOGICAL :: gpu_enabled=.FALSE.
   LOGICAL :: gpu_fields_enabled=.FALSE.
+  LOGICAL :: gpu_psi_resident=.FALSE.
 CONTAINS
   SUBROUTINE gpu_coulomb_config(q,periodic,scale)
     COMPLEX(db),INTENT(IN) :: q(:,:,:)
@@ -89,6 +90,18 @@ CONTAINS
   SUBROUTINE gpu_hamiltonian(ps,h)
     COMPLEX(db),CONTIGUOUS,TARGET,INTENT(IN) :: ps(:,:,:,:,:)
     COMPLEX(db),CONTIGUOUS,TARGET,INTENT(OUT) :: h(:,:,:,:,:)
+  END SUBROUTINE
+  SUBROUTINE gpu_static_hmatrix(h)
+    COMPLEX(db),INTENT(OUT) :: h(:,:)
+    ERROR STOP 'GPU static matrix called in CPU build'
+  END SUBROUTINE
+  SUBROUTINE gpu_static_rotate(u)
+    COMPLEX(db),INTENT(IN) :: u(:,:)
+    ERROR STOP 'GPU static rotation called in CPU build'
+  END SUBROUTINE
+  SUBROUTINE gpu_orthonormalize(norm)
+    REAL(db),INTENT(INOUT) :: norm(:)
+    ERROR STOP 'GPU orthonormalization called in CPU build'
   END SUBROUTINE
   SUBROUTINE gpu_finish
   END SUBROUTINE

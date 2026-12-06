@@ -29,7 +29,8 @@ def cuda_library_dir(cuda):
     if multiarch:
         candidates.append(cuda / 'lib' / multiarch)
     candidates.append(cuda / 'lib')
-    return next((path for path in candidates if (path / 'libcufft.so').is_file()), None)
+    return next((path for path in candidates
+                 if all((path / name).is_file() for name in ('libcufft.so', 'libcublas.so'))), None)
 
 
 def find_cuda():
@@ -60,8 +61,8 @@ def find_cuda():
                     nvcc, cuda = target, target.parent.parent
     lib_dir = cuda_library_dir(cuda)
     if not lib_dir:
-        raise ValueError(f'Could not find libcufft.so under {cuda} for {nvcc}. '
-                         'Install the cuFFT development files for this toolkit or select another CUDA_HOME.')
+        raise ValueError(f'Could not find libcufft.so and libcublas.so under {cuda} for {nvcc}. '
+                         'Install the cuFFT and cuBLAS development files for this toolkit or select another CUDA_HOME.')
     return cuda, nvcc, lib_dir
 
 
@@ -117,7 +118,7 @@ def main():
     cmd = [str(nvcc), '-O3', '-std=c++17', f'-arch={args.arch}', '-shared', '-Xcompiler=-fPIC']
     if host_compiler is not None:
         cmd += ['-ccbin', str(host_compiler)]
-    cmd += [str(REPO / 'CUDA/sky_gpu.cu'), '-L', str(cuda_lib), '-lcufft',
+    cmd += [str(REPO / 'CUDA/sky_gpu.cu'), '-L', str(cuda_lib), '-lcufft', '-lcublas',
             '-Xlinker=-rpath', f'-Xlinker={cuda_lib}', '-o', str(library)]
     run_build(cmd, root / 'cuda-build.log')
     print('Built CUDA library:', library, flush=True)
