@@ -76,7 +76,17 @@ def query(library, grid, states):
     if required != allocation_bytes(grid, states) + workspace:
         raise RuntimeError('Library and preflight allocation formulas disagree; rebuild the backend')
     return dict(required_bytes=required, cufft_workspace_bytes=workspace,
-                free_bytes=free, total_bytes=total)
+                free_bytes=free, total_bytes=total, cufft_axes=cufft_lengths(lib, grid))
+
+
+def cufft_lengths(lib, grid):
+    """Grid lengths that this library differentiates with cuFFT rather than a fused kernel."""
+    try:
+        fused = lib.sky_gpu_fused_derivative
+    except AttributeError:
+        return None  # A library built before fused kernels were reported.
+    fused.argtypes, fused.restype = [ctypes.c_int], ctypes.c_int
+    return sorted({n for n in grid if not fused(n)})
 
 
 def main():
@@ -119,6 +129,10 @@ def main():
           f'(cuFFT workspace {result["cufft_workspace_bytes"]/GIB:.3f} GiB), '
           f'free {free/GIB:.3f} GiB; {status.upper()}')
     print(message)
+    if result['cufft_axes']:
+        print(f'Grid length(s) {", ".join(map(str, result["cufft_axes"]))} use the cuFFT derivative fallback, '
+              'which costs about 2-3.5x more per grid point. Rebuild with build.py --extra-fused-sizes to add a '
+              'fused kernel, or choose a supported length.')
     if args.json:
         args.json.write_text(json.dumps(result, indent=2) + '\n')
     raise SystemExit(2 if status == 'insufficient' else 0)

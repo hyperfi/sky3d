@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -66,6 +67,37 @@ def find_cuda():
     return cuda, nvcc, lib_dir
 
 
+def fused_lanes(n):
+    """Lanes per line for sky_gpu.cu's derivative_lanes kernel, or 0; mirrors fused_lanes there."""
+    if n < 4 or n % 2:
+        return 0
+    for lanes in (4, 8, 2):
+        if n % lanes == 0 and n // lanes <= 16 and math.gcd(lanes, n // lanes) == 1:
+            return lanes
+    if n % 4 == 0 and n // 4 <= 12:
+        return 4
+    if n % 8 == 0 and n // 8 <= 16:
+        return 8
+    if n % 4 == 0 and n // 4 <= 16:
+        return 4
+    return 0
+
+
+def fused_sizes(text):
+    sizes = []
+    for item in text.split(','):
+        try:
+            n = int(item)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f'{item!r} is not a grid length') from None
+        if not fused_lanes(n):
+            raise argparse.ArgumentTypeError(
+                f'{n} has no fused layout: lengths must be even and split into 2, 4 or 8 lanes '
+                'of at most 16 points (for example 72, 80, 88, 96, 104, 112, 120 or 128)')
+        sizes.append(n)
+    return sorted(set(sizes))
+
+
 def git_output(*args):
     """Return git's output for provenance, or None for a source archive without git."""
     try:
@@ -99,6 +131,8 @@ def main():
     parser.add_argument('--host-compiler', type=Path, metavar='PATH',
                         help='C++ host compiler for nvcc (-ccbin); defaults to nvcc selection')
     parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--extra-fused-sizes', type=fused_sizes, default=[], metavar='N,N,...',
+                        help='grid lengths to add to the built-in fused derivative kernels, e.g. 72,80')
     args = parser.parse_args()
     if os.name != 'posix':
         parser.error('Run the build in Linux/WSL')
@@ -116,6 +150,8 @@ def main():
     print(f'nvcc: {nvcc}\nCUDA architecture: {args.arch}\nBuild directory: {root}', flush=True)
     library = root / 'libsky3d_gpu.so'
     cmd = [str(nvcc), '-O3', '-std=c++17', f'-arch={args.arch}', '-shared', '-Xcompiler=-fPIC']
+    if args.extra_fused_sizes:
+        cmd.append('-DSKY3D_EXTRA_FUSED_SIZES=' + ','.join(map(str, args.extra_fused_sizes)))
     if host_compiler is not None:
         cmd += ['-ccbin', str(host_compiler)]
     cmd += [str(REPO / 'CUDA/sky_gpu.cu'), '-L', str(cuda_lib), '-lcufft', '-lcublas',
@@ -147,7 +183,7 @@ def main():
     sources = [p for p in (REPO / 'Code').iterdir() if p.suffix in {'.f90', '.f', '.data'} or p.name == 'Makefile']
     status = git_output('status', '--porcelain', '--untracked-files=no')
     sources += list((REPO / 'CUDA').glob('*.cuh')) + list((REPO / 'CUDA').glob('*.f90')) + [REPO / 'CUDA/sky_gpu.cu', Path(__file__).resolve()]
-    metadata = dict(arch=args.arch, cuda_home=str(cuda), nvcc_path=str(nvcc), cuda_lib_dir=str(cuda_lib),
+    metadata = dict(arch=args.arch, extra_fused_sizes=args.extra_fused_sizes, cuda_home=str(cuda), nvcc_path=str(nvcc), cuda_lib_dir=str(cuda_lib),
                     host_compiler=str(host_compiler) if host_compiler is not None else None, variants=variants,
                     nvcc=subprocess.check_output([str(nvcc), '--version'], text=True).strip(),
                     gfortran=subprocess.check_output(['gfortran', '--version'], text=True).splitlines()[0],

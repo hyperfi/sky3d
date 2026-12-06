@@ -43,7 +43,8 @@ static double relative_error(const std::vector<C>& a,const std::vector<C>& b){
 }
 
 int main(){
-  const int grids[][3]={{32,32,32},{32,36,40},{40,32,36},{36,40,32},{24,32,24},{24,24,24},{36,36,36},{40,40,40},{30,32,34}};
+  const int grids[][3]={{32,32,32},{32,36,40},{40,32,36},{36,40,32},{24,32,24},{24,24,24},{36,36,36},{40,40,40},{30,32,34},
+                         {28,28,28},{44,48,28},{16,18,20},{22,26,30},{52,56,60},{64,16,48},{48,48,48},{38,42,50}};
   const int ns=2;
   const double spacing[3]={1.0,0.8,0.6};
   std::mt19937_64 rng(20261205);
@@ -77,9 +78,9 @@ int main(){
       CUDA(cudaMemcpy(first.data(),state.d1,bytes,cudaMemcpyDeviceToHost));
       double e3=relative_error(first,d1);
       // Accumulating first derivative. hpsi accumulates only along Y and Z;
-      // only the 32-point kernel also supports accumulation along X.
+      // the 32-point and derivative_lanes kernels also support it along X.
       const int n=grid[axis];
-      const bool accumulate=axis!=0||n==32;
+      const bool accumulate=axis!=0||n==32||FusedSizeList::contains(n);
       double e4=0;
       if(accumulate){
         CUDA(cudaMemcpy(state.d1,base.data(),bytes,cudaMemcpyHostToDevice));

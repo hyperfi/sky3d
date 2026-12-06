@@ -225,6 +225,10 @@ Use the total propagated state count, including empty orbitals, in preflight.
 For one-fragment input it can read that count directly from the checkpoint;
 for manual/multiple-fragment cases supply both `--grid` and `--states`.
 The backend requires even grid dimensions, `tfft=T`, complex128 and one process.
+Every even grid length from 16 to 32, and 36, 40, 44, 48, 52, 56, 60 and 64,
+has a fused derivative kernel. Other even lengths work through cuFFT but cost
+about 2–3.5× more per grid point. The preflight names any such length;
+`python3 CUDA/build.py --extra-fused-sizes 72,80` adds lengths up to 128.
 It warns above 60% of free VRAM and refuses the default 80% safety-budget
 limit. Memory fit does not predict speed; use parallel CPU when it refuses.
 

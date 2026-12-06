@@ -37,6 +37,15 @@ class MemoryPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 preflight.assess(10, 100, fraction)
 
+    def test_cufft_lengths(self):
+        class Library:
+            pass
+        library = Library()
+        library.sky_gpu_fused_derivative = lambda n: n in (24, 28)  # Stands in for the ctypes function.
+        self.assertEqual(preflight.cufft_lengths(library, [28, 34, 34]), [34])
+        self.assertEqual(preflight.cufft_lengths(library, [24, 28, 24]), [])
+        self.assertIsNone(preflight.cufft_lengths(object(), [34, 34, 34]))
+
     def test_checkpoint_count_not_mass_number(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

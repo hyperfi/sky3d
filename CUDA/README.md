@@ -108,6 +108,43 @@ unique, and the earlier GPU build and the CPU already differ in that choice.
 The GPU orbitals were orthonormal within 6 × 10⁻¹⁴. Oxygen-16 in `Test/Static`
 still converges at iteration 369 with the same energy.
 
+### Grid sizes
+
+Each Fourier derivative along a grid line runs as one fused kernel: it reads
+the line, transforms it, scales the modes and transforms back in registers and
+warp shuffles, then writes the first and second derivatives. The 24-, 32-, 36-
+and 40-point kernels are written by hand. A templated kernel covers other
+lengths: it splits an n-point line over 2, 4 or 8 lanes holding at most 16
+points each, and builds the register transform from 2-, 3-, 5-, 7-, 11- and
+13-point pieces at compile time. When the lane and register counts are
+coprime it needs no twiddles between them; otherwise it applies them as the
+32-point kernel does. The build instantiates it for 16, 18, 20, 22, 26, 28,
+30, 44, 48, 52, 56, 60 and 64; `python3 CUDA/build.py --extra-fused-sizes
+72,80` adds even lengths up to 128. Any other even length uses cuFFT, with
+separate passes to reorder, scale and transform the data. The preflight names
+the lengths of a planned grid that will use cuFFT.
+
+Each row below is tin-120, 170 states, from a 10-iteration static state on
+that grid. The cost per step is the difference between 300-step and 100-step
+jobs, divided by 200, so startup cancels.
+
+| Grid | Derivative path | cuFFT (ms/step) | Fused (ms/step) | Gain | ns per cell and state |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 24³ | 8 lanes × 3 (hand) | | 56.3 | | 23.9 |
+| 28³ | 4 lanes × 7 | 195.9 | 87.7 | 2.24× | 23.5 |
+| 32³ | 4 lanes × 8 (hand) | | 123.4 | | 22.2 |
+| 36³ | 4 lanes × 9 (hand) | | 185.3 | | 23.4 |
+| 40³ | 8 lanes × 5 (hand) | | 256.7 | | 23.6 |
+| 44³ | 4 lanes × 11 | 1205.0 | 377.0 | 3.20× | 26.0 |
+| 48³ | 4 lanes × 12 | 884.3 | 493.1 | 1.79× | 26.2 |
+
+The cuFFT fallback was slowest on 44³, whose length has the factor 11. With
+the fused kernels, the wavefunctions after 300 steps matched the cuFFT runs
+within 3 × 10⁻¹⁵ relative L2. These grids also use the Hamiltonian kernel
+that updates both spin components of a grid point together, which was
+previously limited to 32³, 36³ and 40³; it gave the last 7–11% of the gains
+above.
+
 Speed depends on the case and the hardware, and memory fit alone cannot
 predict it. Benchmark the complete job against a parallel CPU run before
 choosing the GPU for a new case.

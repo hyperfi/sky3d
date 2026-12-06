@@ -395,6 +395,263 @@ __global__ void derivative32(const Z* input,Z* first,Z* second,int lines,int str
   }
 }
 
+// ---- Fused derivatives for other even line lengths ----
+// A line of n=L*M points is spread over L lanes (L=2, 4 or 8) holding M
+// registers each. The lanes transform with shuffles, as in the kernels above;
+// the registers use a mixed-radix FFT whose twiddles are compile-time
+// constants. When L and M are coprime, the Good-Thomas mapping joins the two
+// transforms without twiddles, as derivative36 does; otherwise Cooley-Tukey
+// twiddles join them, as derivative32 does.
+
+__host__ __device__ constexpr int gcd_int(int a,int b){return b?gcd_int(b,a%b):a;}
+__host__ __device__ constexpr int modular_inverse(int a,int m){
+  for(int x=1;x<m;x++)if(a*x%m==1)return x;
+  return 0;
+}
+__host__ __device__ constexpr int smallest_factor(int n){
+  for(int p=2;p*p<=n;p++)if(n%p==0)return p;
+  return n;
+}
+// Lanes per line for an n-point kernel, or 0 if none fits: Good-Thomas with
+// at most 16 registers first, then Cooley-Tukey.
+__host__ __device__ constexpr int fused_lanes(int n){
+  if(n<4||n%2) return 0;
+  const int order[3]={4,8,2};
+  for(int lanes:order)
+    if(n%lanes==0&&n/lanes<=16&&gcd_int(lanes,n/lanes)==1) return lanes;
+  if(n%4==0&&n/4<=12) return 4;
+  if(n%8==0&&n/8<=16) return 8;
+  if(n%4==0&&n/4<=16) return 4;
+  return 0;
+}
+
+// cos and sin of 2*pi*m/n at compile time. The angle is reduced to an octant
+// with integer arithmetic, so the series only sees |x| <= pi/4, where 13 terms
+// summed smallest first are accurate to about one unit in the last place.
+__host__ __device__ constexpr double taylor_sin(double x){
+  double terms[13]={},x2=x*x,term=x;
+  for(int k=0;k<13;k++){terms[k]=term;term*=-x2/double((2*k+2)*(2*k+3));}
+  double sum=0;
+  for(int k=12;k>=0;k--) sum+=terms[k];
+  return sum;
+}
+__host__ __device__ constexpr double taylor_cos(double x){
+  double terms[13]={},x2=x*x,term=1;
+  for(int k=0;k<13;k++){terms[k]=term;term*=-x2/double((2*k+1)*(2*k+2));}
+  double sum=0;
+  for(int k=12;k>=0;k--) sum+=terms[k];
+  return sum;
+}
+struct Root { double c,s; };
+__host__ __device__ constexpr Root unit_circle(long long m,long long n){
+  m%=n;
+  if(m<0) m+=n;
+  const long long eighths=8*m,octant=eighths/n,rest=eighths-octant*n;
+  const bool odd=octant&1;
+  const double x=0.78539816339744830962*(double(odd?n-rest:rest)/double(n));
+  const double c=taylor_cos(x),s=odd?-taylor_sin(x):taylor_sin(x);
+  switch(int((octant+(odd?1:0))/2)%4){
+    case 0: return {c,s};
+    case 1: return {-s,c};
+    case 2: return {-c,-s};
+    default: return {s,-c};
+  }
+}
+
+// Calls f(std::integral_constant<int,i>) for i=0..N-1, so indices stay constants.
+template<class F,int... I>
+__device__ inline void unroll_each(F&& f,std::integer_sequence<int,I...>){
+  (f(std::integral_constant<int,I>{}),...);
+}
+template<int N,class F>
+__device__ inline void unroll(F&& f){unroll_each(f,std::make_integer_sequence<int,N>{});}
+
+// v*exp(-+2*pi*i*m/n) for compile-time m and n (minus sign forward).
+template<long long Turns,long long N,bool Inverse>
+__device__ inline Z rotate_by(Z v){
+  constexpr long long m=((Turns%N)+N)%N;
+  if constexpr(m==0) return v;
+  else if constexpr(4*m%N==0){
+    constexpr long long quarter=4*m/N;
+    if constexpr(quarter==2) return {-v.x,-v.y};
+    else return line_rotate<(quarter==1)==Inverse>(v);
+  }else{
+    constexpr Root r=unit_circle(m,N);
+    constexpr double s=Inverse?r.s:-r.s;
+    return {r.c*v.x-s*v.y,r.c*v.y+s*v.x};
+  }
+}
+
+// Odd prime lengths, pairing x_j with x_(N-j) as line_fft5 does.
+template<int N,bool Inverse>
+__device__ inline void prime_dft(Z (&a)[N]){
+  constexpr int H=(N-1)/2;
+  Z sums[H],diffs[H];
+  Z total=a[0];
+  unroll<H>([&](auto jj){
+    constexpr int j=decltype(jj)::value;
+    sums[j]=a[j+1]+a[N-1-j];
+    diffs[j]=a[j+1]-a[N-1-j];
+    total=total+sums[j];
+  });
+  const Z x0=a[0];
+  unroll<H>([&](auto kk){
+    constexpr int k=decltype(kk)::value+1;
+    Z mid=x0,offset{};
+    unroll<H>([&](auto jj){
+      constexpr int j=decltype(jj)::value;
+      constexpr Root r=unit_circle((j+1)*k,N);
+      mid=mid+r.c*sums[j];
+      if constexpr(j==0) offset=r.s*diffs[j];
+      else offset=offset+r.s*diffs[j];
+    });
+    const Z turned=line_rotate<Inverse>(offset);
+    a[k]=mid+turned;
+    a[N-k]=mid-turned;
+  });
+  a[0]=total;
+}
+
+// Natural-order N-point transform in registers. With N=P*Q for the smallest
+// prime P: Q-point transforms of x[p+P*q], twiddles W_N^(p*k2), then P-point
+// transforms that give X[k2+Q*k1].
+template<int N,bool Inverse>
+__device__ inline void register_dft(Z (&a)[N]){
+  if constexpr(N==2){
+    const Z sum=a[0]+a[1];
+    a[1]=a[0]-a[1];
+    a[0]=sum;
+  }else if constexpr(N>2){
+    constexpr int P=smallest_factor(N),Q=N/P;
+    if constexpr(Q==1) prime_dft<N,Inverse>(a);
+    else{
+      Z part[P][Q];
+      unroll<P>([&](auto pp){
+        constexpr int p=decltype(pp)::value;
+        unroll<Q>([&](auto qq){constexpr int q=decltype(qq)::value;part[p][q]=a[p+P*q];});
+        register_dft<Q,Inverse>(part[p]);
+        unroll<Q>([&](auto kk){
+          constexpr int k=decltype(kk)::value;
+          part[p][k]=rotate_by<p*k,N,Inverse>(part[p][k]);
+        });
+      });
+      unroll<Q>([&](auto kk){
+        constexpr int k=decltype(kk)::value;
+        Z column[P];
+        unroll<P>([&](auto pp){constexpr int p=decltype(pp)::value;column[p]=part[p][k];});
+        register_dft<P,Inverse>(column);
+        unroll<P>([&](auto jj){constexpr int j=decltype(jj)::value;a[k+Q*j]=column[j];});
+      });
+    }
+  }
+}
+
+// Two lanes per line and sixteen adjacent lines per warp.
+__device__ inline Z line_fft2(Z v,int lane){
+  const Z peer=line_shuffle(v,lane^16);
+  return signed_sum(peer,(lane&16)?-1.0:1.0,v);
+}
+template<int L,bool Inverse>
+__device__ inline Z lane_fft(Z v,int lane){
+  if constexpr(L==2) return line_fft2(v,lane);
+  else if constexpr(L==4) return line_fft4<Inverse>(v,lane);
+  else return line_fft8<Inverse>(v,lane);
+}
+// The lane transforms leave frequencies in bit-reversed order.
+template<int L>
+__device__ inline int lane_frequency(int column){
+  if constexpr(L==2) return column;
+  else if constexpr(L==4) return ((column&1)<<1)|(column>>1);
+  else return ((column&1)<<2)|(column&2)|(column>>2);
+}
+// v*W_N^(R*k1) for the lane's frequency k1: integer selects pick the constants,
+// so every lane runs the same FP64 instructions.
+template<int R,int N,int L,bool Inverse>
+__device__ inline Z lane_root(Z v,int k1){
+  double c=1,s=0;
+  unroll<L>([&](auto kk){
+    constexpr int k=decltype(kk)::value;
+    if constexpr(k>0){
+      constexpr Root r=unit_circle(R*k,N);
+      if(k1==k){c=r.c;s=Inverse?r.s:-r.s;}
+    }
+  });
+  return {c*v.x-s*v.y,c*v.y+s*v.x};
+}
+
+template<int L,int M,bool Accumulate,bool Curvature,bool Contiguous>
+__global__ void __launch_bounds__(128) derivative_lanes(
+    const Z* input,Z* first,Z* second,int lines,int stride,const SpectralFactors* factors){
+  constexpr int n=L*M,per_warp=32/L;
+  constexpr bool coprime=gcd_int(L,M)==1;
+  // Spectral mode of lane frequency k1 and register k2: by the Chinese
+  // remainder theorem for Good-Thomas, k1+L*k2 for Cooley-Tukey.
+  constexpr int lane_mode=coprime?M*modular_inverse(M%L,L):1;
+  constexpr int register_mode=coprime?L*modular_inverse(L%M,M):L;
+  const int lane=threadIdx.x%32,column=lane/per_warp;
+  const int warp_line=blockIdx.x*(blockDim.x/L)+(threadIdx.x/32)*per_warp;
+  if(warp_line>=lines) return;
+  // A partly filled warp repeats its last line so that every lane joins the
+  // shuffles; the repeats store nothing. All reads precede all writes.
+  int line=warp_line+lane%per_warp;
+  const bool active=line<lines;
+  if(!active) line=lines-1;
+  const int base=Contiguous?line*n:(line/stride)*(n*stride)+line%stride;
+  const int step=Contiguous?1:stride;
+  const int k1=lane_frequency<L>(column);
+  int points[M];
+  Z values[M],gradients[M];
+  unroll<M>([&](auto rr){
+    constexpr int r=decltype(rr)::value;
+    points[r]=base+(coprime?(L*r+M*column)%n:M*column+r)*step;
+    Z v=lane_fft<L,false>(input[points[r]],lane);
+    if constexpr(!coprime&&r>0) v=lane_root<r,n,L,false>(v,k1);
+    values[r]=v;
+  });
+  register_dft<M,false>(values);
+  unroll<M>([&](auto rr){
+    constexpr int r=decltype(rr)::value;
+    const SpectralFactors factor=factors[(lane_mode*k1+register_mode*r)%n];
+    gradients[r]=factor.first*Z{-values[r].y,values[r].x};
+    if constexpr(Curvature) values[r]=factor.second*values[r];
+  });
+  register_dft<M,true>(gradients);
+  unroll<M>([&](auto rr){
+    constexpr int r=decltype(rr)::value;
+    Z v=gradients[r];
+    if constexpr(!coprime&&r>0) v=lane_root<r,n,L,true>(v,k1);
+    v=lane_fft<L,true>(v,lane);
+    if(active){
+      if constexpr(Accumulate) first[points[r]]=first[points[r]]+v;
+      else first[points[r]]=v;
+    }
+  });
+  if constexpr(Curvature){
+    register_dft<M,true>(values);
+    unroll<M>([&](auto rr){
+      constexpr int r=decltype(rr)::value;
+      Z v=values[r];
+      if constexpr(!coprime&&r>0) v=lane_root<r,n,L,true>(v,k1);
+      v=lane_fft<L,true>(v,lane);
+      if(active) second[points[r]]=v;
+    });
+  }
+}
+
+// Grid lengths that get a derivative_lanes kernel; others use cuFFT. 24, 32,
+// 36 and 40 have the hand-written kernels above. build.py --extra-fused-sizes
+// adds lengths through -DSKY3D_EXTRA_FUSED_SIZES=72,80,...
+#ifdef SKY3D_EXTRA_FUSED_SIZES
+#define SKY3D_FUSED_SIZES 16,18,20,22,26,28,30,44,48,52,56,60,64,SKY3D_EXTRA_FUSED_SIZES
+#else
+#define SKY3D_FUSED_SIZES 16,18,20,22,26,28,30,44,48,52,56,60,64
+#endif
+template<int... Sizes> struct FusedSizes{
+  static_assert(((fused_lanes(Sizes)>0)&&...),"Each fused size needs an even length with a 2, 4 or 8 lane layout of at most 16 registers");
+  static constexpr bool contains(int n){return ((n==Sizes)||...);}
+};
+using FusedSizeList=FusedSizes<SKY3D_FUSED_SIZES>;
+
 __global__ void spectral_scale(Z* first,Z* second,int count,int n,const SpectralFactors* factors){
   int t=blockIdx.x*blockDim.x+threadIdx.x;
   if(t>=count) return;
@@ -973,6 +1230,33 @@ struct State:PlanSet{
     }
     CUDA(cudaGraphLaunch(found->second,stream));
   }
+  // Launches the derivative_lanes kernel when n is size N.
+  template<bool Accumulate,int N>
+  bool fused_derivative(int n,int axis,const Z* input,Z* first,Z* second_output){
+    // hpsi never accumulates a second derivative; that combination uses cuFFT.
+    if(n!=N||(Accumulate&&second_output)) return false;
+    constexpr int L=fused_lanes(N),M=N/L,lines_per_block=128/L;
+    const int lines=count/N,grid=(lines+lines_per_block-1)/lines_per_block;
+    const SpectralFactors* factors=spectral_factors[axis];
+    if(axis==0&&!Accumulate){
+      if(second_output)
+        derivative_lanes<L,M,false,true,true><<<grid,128,0,stream>>>(input,first,second_output,lines,1,factors);
+      else
+        derivative_lanes<L,M,false,false,true><<<grid,128,0,stream>>>(input,first,nullptr,lines,1,factors);
+      return true;
+    }
+    // A stride of 1 also addresses X lines.
+    const int stride=axis==0?1:(axis==1?nx:nx*ny);
+    if(second_output)
+      derivative_lanes<L,M,false,true,false><<<grid,128,0,stream>>>(input,first,second_output,lines,stride,factors);
+    else
+      derivative_lanes<L,M,Accumulate,false,false><<<grid,128,0,stream>>>(input,first,nullptr,lines,stride,factors);
+    return true;
+  }
+  template<bool Accumulate,int... Sizes>
+  bool fused_derivative(FusedSizes<Sizes...>,int n,int axis,const Z* input,Z* first,Z* second_output){
+    return (fused_derivative<Accumulate,Sizes>(n,axis,input,first,second_output)||...);
+  }
   template<bool Accumulate=false>
   void derivative(const Z* input,int axis,Z* first,Z* second_output=nullptr){
     int n=axis==0?nx:(axis==1?ny:nz);
@@ -1037,6 +1321,7 @@ struct State:PlanSet{
         derivative_strided<5,Accumulate><<<(lines+31)/32,256,0,stream>>>(input,first,second_output,lines,stride,spectral_factors[axis],nullptr,nullptr,0);
       return;
     }
+    if(fused_derivative<Accumulate>(FusedSizeList{},n,axis,input,first,second_output)) return;
     // X lines are contiguous. cuFFT's out-of-place input is read-only,
     // though its execution API takes a non-const pointer.
     const bool contiguous=axis==0;
@@ -1068,7 +1353,7 @@ struct State:PlanSet{
   void hpsi(const Z* input,DerivativeCache cache=DerivativeCache::none,
             bool advance=false,double coefficient=0){
     const bool fuse_axes=nx==24&&ny==24&&nz==24;
-    const bool pair_spins=nx==ny&&ny==nz&&(nx==32||nx==36||nx==40)&&states<=65535;
+    const bool pair_spins=!fuse_axes&&states<=65535;
     // On these meshes the paired X update also initializes h.
     if(!pair_spins) h_local<<<blocks(),256,0,stream>>>(input,h,count,g,iq,u,s);
     for(int axis=0;axis<3;axis++){
@@ -1149,6 +1434,10 @@ extern "C" int sky_gpu_memory(int nx,int ny,int nz,int ns,uint64_t* data){
   try{CUDA(cudaSetDevice(0));PlanSet p(nx,ny,nz,ns);size_t free=0,total=0;CUDA(cudaMemGetInfo(&free,&total));
     data[0]=p.required();data[1]=p.workspace;data[2]=free;data[3]=total;return 0;
   }catch(const std::exception& e){std::fprintf(stderr,"Sky3D preflight: %s\n",e.what());return 1;}
+}
+// 1 if this build has a fused derivative kernel for n-point lines, 0 for cuFFT.
+extern "C" int sky_gpu_fused_derivative(int n){
+  return n==24||n==32||n==36||n==40||FusedSizeList::contains(n);
 }
 extern "C" void* sky_gpu_create(int nx,int ny,int nz,int ns,const double* spacing,const Z* psi,const double* weights,const int* iq){
   try{CUDA(cudaSetDevice(0));return new State(nx,ny,nz,ns,spacing,psi,weights,iq);}catch(const std::exception& e){failure(e);return nullptr;}
