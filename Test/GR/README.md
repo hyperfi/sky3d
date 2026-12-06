@@ -37,8 +37,8 @@ OpenMP threads (the fastest CPU setting for oxygen-16 on this grid):
 
 | Run | CPU | GPU | CPU/GPU |
 | --- | ---: | ---: | ---: |
-| Static (369 iterations) | 8 s | 6 s | 1.3× |
-| Dynamic (2,000 fm/c) | 393 s | 88 s | 4.5× |
+| Static (369 iterations) | 8 s | 5 s | 1.6× |
+| Dynamic (2,000 fm/c) | 393 s | 62 s | 6.3× |
 
 The CPU and GPU printed histories agree within 1e-12. The last row of
 `energies.res` starts with `2000.00   8.000   8.000`.

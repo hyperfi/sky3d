@@ -33,27 +33,42 @@ spacing, fourth-order Taylor expansion, including startup, output every 50
 steps and the final checkpoint. Both backends start from the same
 CPU-prepared checkpoint. The CPU uses its fastest tested OpenMP thread count.
 
-| Nucleus | Grid | CPU (s) | GPU (s) | CPU/GPU |
-| --- | ---: | ---: | ---: | ---: |
-| Oxygen-16 | 24³ | 38.16 | 9.27 | 4.12× |
-| Oxygen-16 | 40³ | 308.17 | 49.11 | 6.28× |
-| Tin-120 | 24³ | 119.59 | 72.98 | 1.64× |
-| Tin-120 | 36³ | 916.46 | 230.99 | 3.97× |
-| Tin-120 | 40³ | 1777.47 | 421.23 | 4.22× |
-| Lead-208 | 24³ | 134.27 | 88.71 | 1.51× |
-| Lead-208 | 36³ | 1125.25 | 287.28 | 3.92× |
-| Lead-208 | 40³ | 2153.62 | 530.27 | 4.06× |
+| Nucleus | Grid | CPU (s) | GPU 0.0.1 (s) | GPU now (s) | Gain | CPU/GPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Oxygen-16 | 24³ | 38.16 | 9.27 | 6.54 | 1.42× | 5.83× |
+| Oxygen-16 | 32³ | 121.28 | 18.25 | 14.17 | 1.29× | 8.56× |
+| Oxygen-16 | 36³ | 188.59 | 27.92 | 22.36 | 1.25× | 8.43× |
+| Oxygen-16 | 40³ | 308.17 | 49.11 | 33.58 | 1.46× | 9.18× |
+| Tin-120 | 24³ | 119.59 | 72.98 | 45.69 | 1.60× | 2.62× |
+| Tin-120 | 32³ | 484.02 | 137.46 | 120.86 | 1.14× | 4.00× |
+| Tin-120 | 36³ | 916.46 | 230.99 | 172.03 | 1.34× | 5.33× |
+| Tin-120 | 40³ | 1777.47 | 421.23 | 267.27 | 1.58× | 6.65× |
+| Lead-208 | 24³ | 134.27 | 88.71 | 55.95 | 1.59× | 2.40× |
+| Lead-208 | 32³ | 523.89 | 162.95 | 146.21 | 1.11× | 3.58× |
+| Lead-208 | 36³ | 1125.25 | 287.28 | 209.96 | 1.37× | 5.36× |
+| Lead-208 | 40³ | 2153.62 | 530.27 | 323.82 | 1.64× | 6.65× |
+
+"GPU 0.0.1" is the tagged `sky3d-gpu-0.0.1` build; a recheck of tin-120 24³
+on that build took 71.6 s. "GPU now" adds two changes found by profiling. On
+this GPU, FP64 runs at 1/64 of the FP32 rate, and the derivative kernels
+were limited by FP64 instruction throughput, not memory. The in-warp FFT
+butterflies now use a per-lane ±1 sign in one FMA, rather than computing both
+branches of each butterfly, which cut FP64 instructions in the 24- and
+40-point kernels by about 40%. The Hamiltonian kernels also read per-cell
+field coefficients that are computed once whenever the fields change. That
+helps the 24³ path by 3–6%; on 32³ to 40³, those kernels are memory-bound and
+it has no measurable effect.
 
 In every case, the GPU and CPU endpoint orbitals agreed within 1.1 × 10⁻¹³
 relative L2, and the printed energy, quadrupole and monopole histories also
-matched. The 32-point derivative kernel later reduced 32³ GPU job times by
-31%, to 137.5 s for tin-120 and 163.0 s for lead-208. All the starting states
+matched. Each time is a single job. All the starting states
 stopped at a 100-iteration static cap. Tin and lead also failed the 10⁻⁶
 endpoint orthogonality and particle-number check on both backends, so these
 timings measure throughput, not converged physics.
 
 A 40³/0.6 fm 20Ne benchmark of 200 steps took 19.80 s on the GPU and 63.13 s
 on the best parallel CPU setting (3.19×), as medians of three complete jobs.
+That measurement predates the two changes above.
 
 Speed depends on the case and the hardware, and memory fit alone cannot
 predict it. Benchmark the complete job against a parallel CPU run before
@@ -122,7 +137,7 @@ workspace**, queried without allocating transform arrays. It includes the static
 plan and block reductions. It accounts for
 all propagated states, including unoccupied orbitals; mass number alone is
 not a sufficient memory estimate. For G grid cells and S states the arrays
-require `G*(288*S + 1016) + 52*S + 16*(nx+ny+nz) + ceil(G/256)*max(10*S,38)*8` bytes,
+require `G*(288*S + 1304) + 52*S + 16*(nx+ny+nz) + ceil(G/256)*max(10*S,38)*8` bytes,
 plus cuFFT workspace. The per-axis Fourier factors account for the
 `16*(nx+ny+nz)` term. The CUDA
 context, plans, graph metadata and other applications also consume memory;

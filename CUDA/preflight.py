@@ -19,7 +19,7 @@ def allocation_bytes(grid, states):
         raise ValueError('Case exceeds current single-batch indexing limits')
     # Nine wavefunction banks, density/field helpers and the doubled Coulomb box.
     # Each Fourier mode also stores two FP64 derivative factors.
-    return (cells * (2 * states * 16 * 9 + 1016) + states * 52 + 16 * sum(grid)
+    return (cells * (2 * states * 16 * 9 + 1304) + states * 52 + 16 * sum(grid)
             + ((cells + 255)//256) * max(10 * states, 38) * 8)
 
 

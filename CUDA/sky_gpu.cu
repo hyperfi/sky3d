@@ -78,17 +78,53 @@ __device__ inline Z line_twiddle(Z value,int column){
   return value;
 }
 
+// Lanes take different branches of a butterfly, and a warp pays for every
+// branch any lane takes. The functions below give all lanes the same FP64
+// instructions: a per-lane sign of +-1 in an FMA selects the sum or the
+// difference, and integer selects choose the twiddle operands. Each result
+// rounds exactly as the branching form did, so the output is unchanged.
+__device__ inline double negate_if(double x,bool negate){
+  return __longlong_as_double(__double_as_longlong(x)^(static_cast<long long>(negate)<<63));
+}
+
+// a + sign*b, with sign = +1 or -1, rounds as a+b or a-b.
+__device__ inline Z signed_sum(Z a,double sign,Z b){
+  return {fma(sign,b.x,a.x),fma(sign,b.y,a.y)};
+}
+
+template<bool Inverse>
+__device__ inline Z select_rotate(Z value,bool rotate){
+  // line_rotate without FP64 instructions: swap the parts, flip one sign.
+  double x=rotate?value.y:value.x,y=rotate?value.x:value.y;
+  return {negate_if(x,rotate&&Inverse),negate_if(y,rotate&&!Inverse)};
+}
+
+// line_twiddle with the phase chosen per lane: W8^phase for Half 4, and
+// W4^(phase&1) for Half 2. Phase 0 is the identity.
+template<int Half,bool Inverse>
+__device__ inline Z lane_twiddle(Z value,int phase){
+  if constexpr(Half==1) return value;
+  if constexpr(Half==2) return select_rotate<Inverse>(value,phase&1);
+  constexpr double half_root_two=0.70710678118654752440;
+  // value+rotate(value) for odd phases, as line_twiddle forms it.
+  Z odd=Inverse?Z{value.x-value.y,value.y+value.x}:Z{value.x+value.y,value.y-value.x};
+  bool is_odd=phase&1;
+  Z rotated=select_rotate<Inverse>(is_odd?odd:value,phase&2);
+  return (is_odd?half_root_two:1.0)*rotated;
+}
+
 template<int Half,bool Inverse>
 __device__ inline Z line_fft8_step(Z value,int lane){
   int column=lane/4;
   Z other=line_shuffle(value,lane^(4*Half));
   bool upper=(column&Half)!=0;
+  double sign=upper?-1.0:1.0;
   if constexpr(Inverse){
     Z left=upper?other:value;
-    Z right=line_twiddle<Half,true>(upper?value:other,column);
-    return upper?left-right:left+right;
+    Z right=lane_twiddle<Half,true>(upper?value:other,column&(Half-1));
+    return signed_sum(left,sign,right);
   }
-  return upper?line_twiddle<Half,false>(other-value,column):value+other;
+  return lane_twiddle<Half,false>(signed_sum(other,sign,value),upper?column&(Half-1):0);
 }
 
 template<bool Inverse>
@@ -189,22 +225,21 @@ __global__ void derivative_strided(const Z* input,Z* first,Z* second,int lines,i
 // Four lanes per line, with eight adjacent lines sharing a warp.
 template<bool Inverse>
 __device__ inline Z line_fft4(Z v,int lane){
+  // Branch-free as line_fft8_step; see signed_sum.
   constexpr int separation=8;
+  const bool odd=lane&separation,upper=lane&(2*separation);
+  const double odd_sign=odd?-1.0:1.0,upper_sign=upper?-1.0:1.0;
   if constexpr(Inverse){
     Z peer=line_shuffle(v,lane^separation);
-    v=(lane&separation)?peer-v:peer+v;
+    v=signed_sum(peer,odd_sign,v);
     peer=line_shuffle(v,lane^(2*separation));
-    bool upper=lane&(2*separation);
     Z a=upper?peer:v,b=upper?v:peer;
-    if(lane&separation) b=line_rotate<true>(b);
-    return upper?a-b:a+b;
+    return signed_sum(a,upper_sign,select_rotate<true>(b,odd));
   }else{
     Z peer=line_shuffle(v,lane^(2*separation));
-    bool upper=lane&(2*separation);
-    v=upper?peer-v:peer+v;
-    if(upper&&(lane&separation)) v=line_rotate<false>(v);
+    v=select_rotate<false>(signed_sum(peer,upper_sign,v),upper&&odd);
     peer=line_shuffle(v,lane^separation);
-    return (lane&separation)?peer-v:peer+v;
+    return signed_sum(peer,odd_sign,v);
   }
 }
 
@@ -374,42 +409,76 @@ __global__ void h_local(const Z* p,Z* h,int count,int g,const int* iq,
   double sx=s[field_index(cell,0,q,g)],sy=s[field_index(cell,1,q,g)],sz=s[field_index(cell,2,q,g)];
   h[t]=u[base]*p[t]+Z{sx,spin==0?-sy:sy}*p[other]+(spin==0?sz:-sz)*p[t];
 }
+// Per-axis, per-spin field coefficients, built once each time the fields
+// change instead of at every grid point of every orbital:
+//   imag[k]   = Im of the gradient coefficient, 0.5*A -+ sign*w (X, Y) or 0.5*A (Z);
+//   other[k]  = coefficient of the other spin component: sign*wz (X, real part),
+//               0.5*wz (Y, imaginary part), {sign*wx, -0.5*wy} (Z).
+// The coupled coefficient -0.5*(A -+ 2*sign*w) equals -imag[k] exactly,
+// because sign is +-0.5 and halving commutes with rounding.
+__device__ inline int coefficient_index(int cell,int axis,int spin,int q,int g){
+  return cell+g*(axis+3*(spin+2*q));
+}
+__global__ void axis_coefficients(const double* a,const double* w,double* imag,Z* other,int g){
+  int t=blockIdx.x*blockDim.x+threadIdx.x;
+  if(t>=2*g) return;
+  int cell=t%g,q=t/g;
+  double wx=w[field_index(cell,0,q,g)],wy=w[field_index(cell,1,q,g)],wz=w[field_index(cell,2,q,g)];
+  for(int spin=0;spin<2;spin++){
+    double sign=spin==0?0.5:-0.5;
+    imag[coefficient_index(cell,0,spin,q,g)]=0.5*a[field_index(cell,0,q,g)]-sign*wy;
+    imag[coefficient_index(cell,1,spin,q,g)]=0.5*a[field_index(cell,1,q,g)]+sign*wx;
+    imag[coefficient_index(cell,2,spin,q,g)]=0.5*a[field_index(cell,2,q,g)];
+    other[coefficient_index(cell,0,spin,q,g)]=Z{sign*wz,0};
+    other[coefficient_index(cell,1,spin,q,g)]=Z{0,0.5*wz};
+    other[coefficient_index(cell,2,spin,q,g)]=Z{sign*wx,-0.5*wy};
+  }
+}
+
+// i*c*v and -i*c*v for real c, without multiplying by the zero real part.
+__device__ inline Z times_i(double c,Z v){return {-c*v.y,c*v.x};}
+__device__ inline Z times_minus_i(double c,Z v){return {c*v.y,-c*v.x};}
+
 __device__ inline void apply_h_axis(
     int cell,int spin,int q,int g,int axis,Z value_here,Z value_other,
     Z gradient,Z other_gradient,Z curvature,Z& h,Z& coupled,
-    const double* b,const double* dbm,const double* a,const double* w){
-  double sign=spin==0?0.5:-0.5,B=b[cell+g*q],D=dbm[field_index(cell,axis,q,g)],A=a[field_index(cell,axis,q,g)];
-  double wx=w[field_index(cell,0,q,g)],wy=w[field_index(cell,1,q,g)],wz=w[field_index(cell,2,q,g)];
+    const double* b,const double* dbm,const double* imag,const Z* other){
+  const int k=coefficient_index(cell,axis,spin,q,g);
+  double B=b[cell+g*q],D=dbm[field_index(cell,axis,q,g)],I=imag[k];
   // X's coupled derivative is accumulated here, before the Y terms.
   Z value=(axis==1?h+coupled:h)-B*curvature;
+  value=value-Z{D,I}*gradient;
   if(axis==0){
-    value=value-Z{D,0.5*A-sign*wy}*gradient-(sign*wz)*other_gradient;
-    coupled=Z{0,-0.5*(A-2*sign*wy)}*value_here-(sign*wz)*value_other;
+    double O=other[k].x;
+    value=value-O*other_gradient;
+    coupled=times_minus_i(I,value_here)-O*value_other;
   }else if(axis==1){
-    value=value-Z{D,0.5*A+sign*wx}*gradient+Z{0,0.5*wz}*other_gradient;
-    coupled=Z{0,-0.5*(A+2*sign*wx)}*value_here+Z{0,0.5*wz}*value_other;
+    double O=other[k].y;
+    value=value+times_i(O,other_gradient);
+    coupled=times_minus_i(I,value_here)+times_i(O,value_other);
   }else{
-    value=value-Z{D,0.5*A}*gradient+Z{sign*wx,-0.5*wy}*other_gradient;
-    coupled=Z{0,-0.5*A}*value_here+Z{sign*wx,-0.5*wy}*value_other;
+    Z O=other[k];
+    value=value+O*other_gradient;
+    coupled=times_minus_i(I,value_here)+O*value_other;
   }
   h=value;
 }
 
 __global__ void h_axis(const Z* p,const Z* d1,const Z* d2,Z* h,Z* coupled,
                        int count,int g,const int* iq,int axis,const double* b,
-                       const double* dbm,const double* a,const double* w){
+                       const double* dbm,const double* imag,const Z* other){
   int t=blockIdx.x*blockDim.x+threadIdx.x;
   if(t>=count)return;
   int cell=t%g,spin=(t/g)%2,q=iq[t/(2*g)]-1;
-  int other=t+(spin==0?g:-g);
-  apply_h_axis(cell,spin,q,g,axis,p[t],p[other],d1[t],d1[other],d2[t],
-               h[t],coupled[t],b,dbm,a,w);
+  int partner=t+(spin==0?g:-g);
+  apply_h_axis(cell,spin,q,g,axis,p[t],p[partner],d1[t],d1[partner],d2[t],
+               h[t],coupled[t],b,dbm,imag,other);
 }
 // Both spin components share the same fields and each other's gradient.
 template<int Axis>
 __global__ void h_axis_spin_pair(const Z* p,const Z* d1,const Z* d2,Z* h,Z* coupled,
                                 int g,const int* iq,const double* b,const double* dbm,
-                                const double* a,const double* w,const double* u,const double* s){
+                                const double* imag,const Z* other,const double* u,const double* s){
   int cell=blockIdx.x*blockDim.x+threadIdx.x;
   if(cell>=g) return;
   int q=iq[blockIdx.y]-1;
@@ -427,8 +496,8 @@ __global__ void h_axis_spin_pair(const Z* p,const Z* d1,const Z* d2,Z* h,Z* coup
   if constexpr(Axis==1){
     up_c=coupled[up];down_c=coupled[down];
   }
-  apply_h_axis(cell,0,q,g,Axis,up_p,down_p,up_d1,down_d1,d2[up],up_h,up_c,b,dbm,a,w);
-  apply_h_axis(cell,1,q,g,Axis,down_p,up_p,down_d1,up_d1,d2[down],down_h,down_c,b,dbm,a,w);
+  apply_h_axis(cell,0,q,g,Axis,up_p,down_p,up_d1,down_d1,d2[up],up_h,up_c,b,dbm,imag,other);
+  apply_h_axis(cell,1,q,g,Axis,down_p,up_p,down_d1,up_d1,d2[down],down_h,down_c,b,dbm,imag,other);
   h[up]=up_h;h[down]=down_h;
   coupled[up]=up_c;coupled[down]=down_c;
 }
@@ -436,7 +505,7 @@ __global__ void h_axis_spin_pair(const Z* p,const Z* d1,const Z* d2,Z* h,Z* coup
 template<int Axis>
 __global__ void h_axis24(const Z* input,Z* h,Z* coupled,int count,int g,int stride,
                          const int* iq,const SpectralFactors* factors,const double* b,
-                         const double* dbm,const double* a,const double* w){
+                         const double* dbm,const double* imag,const Z* other){
   int lane=threadIdx.x%32,column=lane/4,spin=lane%2;
   int line=blockIdx.x*(blockDim.x/16)+(threadIdx.x/32)*2+(lane%4)/2;
   if(line>=count/48) return;
@@ -473,7 +542,7 @@ __global__ void h_axis24(const Z* input,Z* h,Z* coupled,int count,int g,int stri
     Z accumulated=h[t],mixed;
     if constexpr(Axis==1) mixed=coupled[t];
     apply_h_axis(cells[row],spin,q,g,Axis,points[row],other_point,gradient,other_gradient,
-                 curvature,accumulated,mixed,b,dbm,a,w);
+                 curvature,accumulated,mixed,b,dbm,imag,other);
     h[t]=accumulated;
     coupled[t]=mixed;
   }
@@ -605,7 +674,7 @@ struct PlanSet{
   size_t reduction_bytes()const{return size_t((g+255)/256)*std::max(10*states,38)*8;}
   size_t spectral_factor_bytes()const{return (size_t(nx)+ny+nz)*sizeof(SpectralFactors);}
   bool cache_stage_derivatives()const{return nx==24&&ny==24&&nz==24;}
-  uint64_t required()const{return uint64_t(count)*sizeof(Z)*9+uint64_t(g)*1016+uint64_t(states)*52+
+  uint64_t required()const{return uint64_t(count)*sizeof(Z)*9+uint64_t(g)*1304+uint64_t(states)*52+
     spectral_factor_bytes()+reduction_bytes()+workspace;}
 };
 struct DeviceMemory{
@@ -633,6 +702,7 @@ struct State:PlanSet{
   bool stage_cache_enabled=false,stage_derivatives_valid=false;
   const SpectralFactors* spectral_factors[3];
   double *u,*b,*s,*dbm,*a,*w,*den,*weights,spacing[3];int* iq;
+  double* coefficient_imag;Z* coefficient_other;
   double *divj,*laprho,*gradrho,*curls,*curlc,*wc;
   Z *coulwork,*coulkernel;
   bool coul_enabled=false,periodic=false,device_fields=false;
@@ -685,6 +755,7 @@ struct State:PlanSet{
     CUDA(cudaMemcpy(factors,host_factors.data(),spectral_factor_bytes(),cudaMemcpyHostToDevice));
     alloc(u,size_t(g)*2*8);alloc(b,size_t(g)*2*8);
     for(double** p:{&s,&dbm,&a,&w})alloc(*p,size_t(g)*6*8);
+    alloc(coefficient_imag,size_t(g)*12*8);alloc(coefficient_other,size_t(g)*12*sizeof(Z));
     alloc(den,size_t(g)*22*8);alloc(weights,size_t(states)*8);alloc(iq,size_t(states)*4);
     alloc(divj,size_t(g)*2*8);alloc(laprho,size_t(g)*2*8);
     for(double** p:{&gradrho,&curls,&curlc})alloc(*p,size_t(g)*6*8);
@@ -701,6 +772,10 @@ struct State:PlanSet{
     std::fflush(stdout);
   }
   int blocks()const{return (count-1)/256+1;}
+  // Call after a or w changes; the Hamiltonian kernels read only the coefficients.
+  void refresh_coefficients(){
+    axis_coefficients<<<(2*g-1)/256+1,256,0,stream>>>(a,w,coefficient_imag,coefficient_other,g);
+  }
   template<int N>std::vector<Values<N>> sums(int groups){
     int nblocks=(g+255)/256;std::vector<Values<N>> raw(nblocks*groups),out(groups);
     CUDA(cudaStreamSynchronize(stream));
@@ -789,6 +864,7 @@ struct State:PlanSet{
     }
     skyrme_local<<<(2*g-1)/256+1,256,0,stream>>>(den,divj,laprho,gradrho,curls,curlc,wc,u,b,s,a,w,g,f,coul_enabled);
     for(int axis=0;axis<3;axis++)real_derivative(b,1,0,axis,1,dbm,3,axis);
+    refresh_coefficients();
     CUDA(cudaGetLastError());
   }
   void skyrme(Couplings f){
@@ -891,16 +967,16 @@ struct State:PlanSet{
   }
   void apply_axis(const Z* input,const Z* first,const Z* second,int axis,bool pair_spins){
     if(!pair_spins){
-      h_axis<<<blocks(),256,0,stream>>>(input,first,second,h,coupled,count,g,iq,axis,b,dbm,a,w);
+      h_axis<<<blocks(),256,0,stream>>>(input,first,second,h,coupled,count,g,iq,axis,b,dbm,coefficient_imag,coefficient_other);
       return;
     }
     const dim3 grid((g-1)/256+1,states);
     if(axis==0)
-      h_axis_spin_pair<0><<<grid,256,0,stream>>>(input,first,second,h,coupled,g,iq,b,dbm,a,w,u,s);
+      h_axis_spin_pair<0><<<grid,256,0,stream>>>(input,first,second,h,coupled,g,iq,b,dbm,coefficient_imag,coefficient_other,u,s);
     else if(axis==1)
-      h_axis_spin_pair<1><<<grid,256,0,stream>>>(input,first,second,h,coupled,g,iq,b,dbm,a,w,u,s);
+      h_axis_spin_pair<1><<<grid,256,0,stream>>>(input,first,second,h,coupled,g,iq,b,dbm,coefficient_imag,coefficient_other,u,s);
     else
-      h_axis_spin_pair<2><<<grid,256,0,stream>>>(input,first,second,h,coupled,g,iq,b,dbm,a,w,u,s);
+      h_axis_spin_pair<2><<<grid,256,0,stream>>>(input,first,second,h,coupled,g,iq,b,dbm,coefficient_imag,coefficient_other,u,s);
   }
   void hpsi(const Z* input,DerivativeCache cache=DerivativeCache::none,
             bool advance=false,double coefficient=0){
@@ -915,9 +991,9 @@ struct State:PlanSet{
         if(cache==DerivativeCache::populate) derivative(input,axis,first,second);
         apply_axis(input,first,second,axis,pair_spins);
       }else if(fuse_axes&&axis==1)
-        h_axis24<1><<<(count/48+15)/16,256,0,stream>>>(input,h,coupled,count,g,nx,iq,spectral_factors[1],b,dbm,a,w);
+        h_axis24<1><<<(count/48+15)/16,256,0,stream>>>(input,h,coupled,count,g,nx,iq,spectral_factors[1],b,dbm,coefficient_imag,coefficient_other);
       else if(fuse_axes&&axis==2)
-        h_axis24<2><<<(count/48+15)/16,256,0,stream>>>(input,h,coupled,count,g,nx*ny,iq,spectral_factors[2],b,dbm,a,w);
+        h_axis24<2><<<(count/48+15)/16,256,0,stream>>>(input,h,coupled,count,g,nx*ny,iq,spectral_factors[2],b,dbm,coefficient_imag,coefficient_other);
       else{
         derivative(input,axis,d1,d2);
         apply_axis(input,d1,d2,axis,pair_spins);
@@ -998,6 +1074,7 @@ extern "C" void sky_gpu_fields(void* pointer,const double* u,const double* b,con
     const std::pair<double*,const double*> fields[]={{p.s,s},{p.dbm,dbm},{p.a,a},{p.w,w}};
     for(const auto& [destination,source]:fields)
       CUDA(cudaMemcpy(destination,source,size_t(p.g)*6*8,cudaMemcpyHostToDevice));
+    p.refresh_coefficients();CUDA(cudaGetLastError());
   }catch(const std::exception& e){failure(e);}
 }
 extern "C" void sky_gpu_coulomb_config(void* pointer,const Z* kernel,int periodic,double scale){
